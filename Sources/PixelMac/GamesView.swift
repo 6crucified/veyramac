@@ -200,6 +200,10 @@ struct StoreImage: View {
                 Rectangle().fill(V.surface)
             }
         }
+        // A filled image overflows its frame; .clipped() hides that but the
+        // overflow still takes clicks (it swallowed the game page's back
+        // button). Art is never interactive, so let clicks through.
+        .allowsHitTesting(false)
     }
 }
 

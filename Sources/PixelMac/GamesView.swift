@@ -213,9 +213,16 @@ struct GameCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            StoreImage(url: entry.coverURL)
+            // A fixed 3:4 box with the art filled into it. Putting the
+            // scaledToFill image itself under .aspectRatio let wide (landscape)
+            // Store art report its filled size, so cards grew past their
+            // column and overlapped the neighbours.
+            Color.clear
                 .aspectRatio(3.0 / 4.0, contentMode: .fit)
                 .frame(maxWidth: .infinity)
+                .overlay { StoreImage(url: entry.coverURL) }
+                .clipped()
+                .contentShape(Rectangle())
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(hover.on ? V.accent.opacity(0.5) : V.line))
                 .overlay(alignment: .topTrailing) { if isEnhanced(entry) { EnhancedTag().padding(8) } }

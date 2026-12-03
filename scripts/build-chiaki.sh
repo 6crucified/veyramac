@@ -13,7 +13,7 @@
 # OpenSSL linking exception; see licenses/ and ThirdParty/chiaki/COPYING.
 #
 # Once ThirdParty/chiaki/lib/libchiaki.a exists, Package.swift compiles the
-# Remote Play session backend (VEYRA_HAS_CHIAKI).
+# Remote Play session backend (PIXEL_HAS_CHIAKI).
 set -euo pipefail
 
 PIN=0e16950165f06e5c3291537c2eeba6e852be7120

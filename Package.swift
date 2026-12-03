@@ -1,5 +1,5 @@
 // swift-tools-version:6.0
-// Veyra for macOS — native Apple Silicon port of Veyra's real-time frame generation.
+// Pixel for macOS — native Apple Silicon port of Pixel's real-time frame generation.
 // SPDX-License-Identifier: GPL-3.0-only
 import PackageDescription
 import Foundation
@@ -19,7 +19,7 @@ if hasChiaki {
     // struct layouts (ChiakiSession) in its headers.
     let defines = ((try? String(contentsOfFile: "\(chiaki)/DEFINES", encoding: .utf8)) ?? "-DCHIAKI_LIB_ENABLE_MBEDTLS")
         .split(whereSeparator: \.isNewline).map(String.init).filter { $0.hasPrefix("-D") }
-    bridgeC = [.define("VEYRA_HAS_CHIAKI", to: "1"), .unsafeFlags(["-I\(chiaki)/include"] + defines)]
+    bridgeC = [.define("PIXEL_HAS_CHIAKI", to: "1"), .unsafeFlags(["-I\(chiaki)/include"] + defines)]
     let libs = (try? FileManager.default.contentsOfDirectory(atPath: "\(chiaki)/lib")) ?? []
     let names = libs.filter { $0.hasPrefix("lib") && $0.hasSuffix(".a") }
         .map { String($0.dropFirst(3).dropLast(2)) }
@@ -37,28 +37,28 @@ if FileManager.default.fileExists(atPath: cltTestingPlugins) {
 }
 
 let package = Package(
-    name: "VeyraMac",
+    name: "PixelMac",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "VeyraMac", targets: ["VeyraMac"]),
-        .executable(name: "veyra-bench", targets: ["VeyraBench"]),
-        .library(name: "VeyraEngine", targets: ["VeyraEngine"]),
+        .executable(name: "PixelMac", targets: ["PixelMac"]),
+        .executable(name: "pixel-bench", targets: ["PixelBench"]),
+        .library(name: "PixelEngine", targets: ["PixelEngine"]),
     ],
     targets: [
         // Platform-neutral data contracts and timing/cadence logic (pure Swift).
-        .target(name: "VeyraCore"),
+        .target(name: "PixelCore"),
         // Metal optical flow, frame synthesis, presentation.
-        .target(name: "VeyraGPU", dependencies: ["VeyraCore"]),
+        .target(name: "PixelGPU", dependencies: ["PixelCore"]),
         // C shim over chiaki-ng (optional at build time).
         .target(name: "CChiakiBridge", cSettings: bridgeC, linkerSettings: bridgeLink),
         // Input backends: capture card, file, PlayStation Remote Play.
-        .target(name: "VeyraInput", dependencies: ["VeyraCore", "CChiakiBridge"]),
+        .target(name: "PixelInput", dependencies: ["PixelCore", "CChiakiBridge"]),
         // Engine wiring inputs -> cadence -> interpolation -> presentation.
-        .target(name: "VeyraEngine", dependencies: ["VeyraCore", "VeyraGPU", "VeyraInput"]),
-        .executableTarget(name: "VeyraMac", dependencies: ["VeyraEngine"]),
-        .executableTarget(name: "VeyraBench", dependencies: ["VeyraEngine"]),
-        .testTarget(name: "VeyraCoreTests", dependencies: ["VeyraCore"], swiftSettings: testSettings),
-        .testTarget(name: "VeyraGPUTests", dependencies: ["VeyraGPU", "VeyraInput", "VeyraEngine"], swiftSettings: testSettings),
+        .target(name: "PixelEngine", dependencies: ["PixelCore", "PixelGPU", "PixelInput"]),
+        .executableTarget(name: "PixelMac", dependencies: ["PixelEngine"]),
+        .executableTarget(name: "PixelBench", dependencies: ["PixelEngine"]),
+        .testTarget(name: "PixelCoreTests", dependencies: ["PixelCore"], swiftSettings: testSettings),
+        .testTarget(name: "PixelGPUTests", dependencies: ["PixelGPU", "PixelInput", "PixelEngine"], swiftSettings: testSettings),
     ],
     // Metal/AVFoundation objects are not Sendable; concurrency is managed with
     // explicit serial queues and locks instead of Swift 6 strict checking.

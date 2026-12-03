@@ -1,6 +1,6 @@
 # Notices
 
-**Veyra for macOS** is a native Apple Silicon port of **Veyra**
+**Pixel for macOS** is a native Apple Silicon port of **Veyra**
 (https://github.com/Likely7/Veyra-NRVideo), created by Likely7 and its
 contributors. It is licensed under the **GNU General Public License v3.0**
 (`LICENSE`), the same license as upstream Veyra.
@@ -15,13 +15,13 @@ Each item lists the upstream file and the macOS file that implements it:
 
 | Upstream Veyra (commit `c6633121`) | macOS port |
 |---|---|
-| `include/veyra/pipeline/FramePacket.h`, `guidance/IGuidanceProvider.h` (source-agnostic frame contract; motion current→previous plus confidence) | `Sources/VeyraCore/VideoFrame.swift`, `VideoInputProvider.swift` |
-| `include/veyra/engine/ContentDedup.h`, `ContentCadence.h` (repeated-picture removal, clamped phase-locked cadence, content-rate detection) | `Sources/VeyraCore/ContentCadence.swift`, `picture_diff` kernel |
-| `third_party/gpu-dis` (GPU port of OpenCV DIS optical flow) | `dis_patch` / `dis_densify` kernels in `Sources/VeyraGPU/Shaders.swift`: an independent Metal implementation of the same DIS structure |
+| `include/veyra/pipeline/FramePacket.h`, `guidance/IGuidanceProvider.h` (source-agnostic frame contract; motion current→previous plus confidence) | `Sources/PixelCore/VideoFrame.swift`, `VideoInputProvider.swift` |
+| `include/veyra/engine/ContentDedup.h`, `ContentCadence.h` (repeated-picture removal, clamped phase-locked cadence, content-rate detection) | `Sources/PixelCore/ContentCadence.swift`, `picture_diff` kernel |
+| `third_party/gpu-dis` (GPU port of OpenCV DIS optical flow) | `dis_patch` / `dis_densify` kernels in `Sources/PixelGPU/Shaders.swift`: an independent Metal implementation of the same DIS structure |
 | `shaders/FlowClaim.hlsl`, `shaders/FlowFill.hlsl` (atomic claims ranked by match quality; disocclusion fill) | `splat`, `resolve`, `fill_holes` kernels |
 | `shaders/VfgShotChange.hlsl` (shot-change guard) | `MotionStats.isDiscontinuity` |
-| `engine/PresentationScheduler`, `CfrTimeline` | `Sources/VeyraCore/PresentationPlanner.swift` |
-| `src/remoteplay/*` (chiaki-ng integration, pinned commit) | `Sources/CChiakiBridge`, `Sources/VeyraInput/RemotePlay*.swift` |
+| `engine/PresentationScheduler`, `CfrTimeline` | `Sources/PixelCore/PresentationPlanner.swift` |
+| `src/remoteplay/*` (chiaki-ng integration, pinned commit) | `Sources/CChiakiBridge`, `Sources/PixelInput/RemotePlay*.swift` |
 
 ## Third-party components
 
@@ -33,10 +33,10 @@ Each item lists the upstream file and the macOS file that implements it:
 * **chiaki-ng** (https://github.com/streetpea/chiaki-ng), commit
   `0e16950165f06e5c3291537c2eeba6e852be7120`, the same pin as upstream Veyra.
   It provides the PlayStation Remote Play protocol, pairing and sessions.
-  `Sources/VeyraInput/PSNAccountLookup.swift` adapts chiaki-ng's PSN account-ID
+  `Sources/PixelInput/PSNAccountLookup.swift` adapts chiaki-ng's PSN account-ID
   sign-in flow (`gui/src/psnaccountid.cpp`, `gui/include/psnaccountid.h`),
   including its public OAuth client identifiers.
-  `Sources/VeyraInput/ControllerFeedback.swift` follows chiaki-ng's DualSense
+  `Sources/PixelInput/ControllerFeedback.swift` follows chiaki-ng's DualSense
   feedback handling (`gui/src/streamsession.cpp`: haptics PCM format, routing it
   to a USB DualSense's actuator audio channels 3-4, rumble fallback from the PCM
   envelope; trigger effect bytes as passed to `Controller::SetTriggerEffects`).

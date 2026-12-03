@@ -3,9 +3,9 @@
 Measured on a **MacBook Air M3 (10-core GPU, 16 GB)**, macOS 27.3, on AC
 power and at nominal thermals. Numbers are GPU times from
 `MTLCommandBuffer.gpuStartTime/gpuEndTime`. Reproduce them with
-`swift build -c release --product veyra-bench`.
+`swift build -c release --product pixel-bench`.
 
-## Per-stage GPU cost, 1080p (`veyra-bench gpu --frames 60`)
+## Per-stage GPU cost, 1080p (`pixel-bench gpu --frames 60`)
 
 Source: synthetic 1920×1080 scene with a 24 px/frame camera pan and an
 occluding object moving the other way (36 px/frame). PSNR is measured against
@@ -27,7 +27,7 @@ The synthetic scene is easier than game footage: it has opaque objects,
 texture and no motion blur. Treat absolute PSNR as a regression signal, not a
 quality claim.
 
-## Engine end to end (`veyra-bench live --seconds 8`)
+## Engine end to end (`pixel-bench live --seconds 8`)
 
 The test-pattern provider delivers 30 unique 1080p pictures per second inside
 a 60 Hz transport, as a PS5 running a 30 fps game over HDMI does. A virtual
@@ -61,7 +61,7 @@ Memory 262 MB · thermal nominal · GPU utilisation 37 %
 
 *Stream › Start Test Pattern* on the M3 showed 59.7 fps in, 29.9 fps unique,
 60.0 fps out and 30.0 fps generated, with about 70 ms latency. See
-`docs/images/dashboard-test-pattern.jpg` and `docs/images/diagnostics.jpg`.
+`docs/images/play.jpg` and `docs/images/diagnostics.jpg`.
 
 ## Input-lag reductions (Nov 2026)
 
@@ -74,7 +74,7 @@ Memory 262 MB · thermal nominal · GPU utilisation 37 %
   the wake-up budget settled at 7.7–9 ms before vsync (was 16.7 ms), with no
   missed refreshes in 40 s. Planner latency was 58 ms, against about 66–70 ms
   before.
-* `veyra-bench live --quality Performance`: 65.9 ms before, 49.4 ms after
+* `pixel-bench live --quality Performance`: 65.9 ms before, 49.4 ms after
   (default lead and `--lead 5` both land on the same 16.7 ms phase slot in
   this synthetic run; the saving depends on where content lands relative to
   vsync, so only the average across phases is meaningful).
@@ -82,11 +82,11 @@ Memory 262 MB · thermal nominal · GPU utilisation 37 %
   mode stayed Balanced: Lowest trades more late (repeated) pictures for a
   few ms.
 
-## Offline conversion (`veyra-bench file`)
+## Offline conversion (`pixel-bench file`)
 
 `TestMedia/testsrc2-1080p30.mp4` was generated with ffmpeg as a 6 s 1080p30
 `testsrc2` clip with scrolling. Converting it produced
-`testsrc2-1080p60-veyra.mov`: 180 source plus 179 generated frames, with 359
+`testsrc2-1080p60-pixel.mov`: 180 source plus 179 generated frames, with 359
 frames at 60/1 confirmed by ffprobe. Motion took 3.8 ms and synthesis 1.3 ms
 of GPU time. Visual inspection shows correct motion for bars and text. A faint
 ghost appears where a semi-transparent moving line crosses the periodic,

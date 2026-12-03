@@ -1,0 +1,11 @@
+.build/
+.build-chiaki/
+ThirdParty/chiaki/
+build/
+*.app
+.DS_Store
+.swiftpm/
+TestMedia/*.mov
+TestMedia/*.mp4
+*.log
+.freebuff/

@@ -89,7 +89,7 @@ struct ContentView: View {
             PSNLoginSheet(kind: .presence) { result in
                 model.showPSNLink = false
                 switch result {
-                case .success: model.psnLinked = true; model.refreshInstalled()
+                case .success: model.psnLinked = true; model.refreshInstalled(); model.refreshLibrary()
                 case .failure(let e): model.alert = "PSN sign-in failed: \(e.localizedDescription)"
                 case nil: break
                 }

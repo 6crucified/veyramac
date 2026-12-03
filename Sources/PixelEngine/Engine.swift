@@ -80,6 +80,16 @@ public enum FrameGenerator: String, Codable, CaseIterable, Sendable {
     /// flow and a flat depth plane (macOS 26+, experimental). Midpoints only,
     /// so 30 -> 60; other phases use optical flow.
     case metalFX = "MetalFX (experimental)"
+
+    /// Settings saved before the rename to Pixel say "Veyra optical flow".
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        if raw == "Veyra optical flow" { self = .opticalFlow; return }
+        guard let v = FrameGenerator(rawValue: raw) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown generator \(raw)"))
+        }
+        self = v
+    }
 }
 
 extension CaptureRequest: Codable {

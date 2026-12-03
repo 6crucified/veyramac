@@ -45,6 +45,10 @@ Each item lists the upstream file and the macOS file that implements it:
   binary that links it is a combined work under GPL-3.0 §13 and AGPL-3.0, so
   anyone distributing such a binary must offer the corresponding source of
   the whole combination, including to users who interact with it over a network.
+* **PSNAWP** (https://github.com/isFakeAccount/psnawp, MIT). `Sources/PixelInput/PSNLibrary.swift`
+  calls the PSN endpoints PSNAWP documents for a user's purchased games
+  (entitlements) and played titles (gamelist), with its request parameters.
+  No PSNAWP code is copied.
 * Libraries built for chiaki-ng: **Mbed TLS** (Apache-2.0), **curl** (curl
   license), **json-c** (MIT), **miniupnpc** (BSD-3), **libevent** (BSD-3),
   **nanopb** (zlib), **Jerasure / GF-Complete** (BSD-3). Their license texts

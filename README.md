@@ -37,7 +37,7 @@ use Apple's own models through `VTFrameProcessor`, with no downloaded weights.
 
 | Games | Settings |
 |---|---|
-| ![Games pane: Enhanced games with tuned profiles, launched on the PS5 from the Mac](docs/images/games.jpg) | ![Settings: frame generation mode, generator, latency and display options](docs/images/settings.jpg) |
+| ![Games pane: your PlayStation games, Enhanced ones first; each Enhanced game has its own page](docs/images/games.jpg) | ![Settings: frame generation mode, generator, latency and display options](docs/images/settings.jpg) |
 
 ![Diagnostics: pipeline, latency and drop counters while the test pattern runs](docs/images/diagnostics.jpg)
 

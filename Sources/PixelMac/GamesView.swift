@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Games: the PS5 catalog (PlayStation Store), Enhanced titles first, and the
-// "now playing" bar above the output.
+// Games: the linked account's own games (PSN), Enhanced titles first, each
+// Enhanced game's own page, and the "now playing" bar above the output.
 import SwiftUI
 import PixelEngine
 import PixelInput
@@ -13,73 +13,88 @@ final class GameFilter: ObservableObject {
 
 func isEnhanced(_ e: GameEntry) -> Bool { SupportedGames.profile(titleID: e.titleID, name: e.name) != nil }
 
+extension OwnedGame {
+    var profile: GameProfile? { SupportedGames.profile(titleID: titleID, name: name) }
+    /// The Store entry for this game (Enhanced games are pinned), or one made
+    /// from the PSN data, for install checks, launching and "now playing".
+    var entry: GameEntry {
+        if let p = profile, let e = GameCatalog.shared.entry(name: p.fullName) { return e }
+        return GameCatalog.shared.entry(titleID: titleID) ?? GameEntry(id: titleID, name: name, titleID: titleID, coverURL: imageURL)
+    }
+}
+
+/// Games tab: the linked account's own games (purchases and play history).
+/// Enhanced games open their own page.
 struct GamesView: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var filter = GameFilter()
 
-    private var results: [GameEntry] {
+    private var results: [OwnedGame] {
         let q = GameNames.normalize(filter.query).trimmingCharacters(in: .whitespaces)
-        let pool: [GameEntry]
-        if filter.show == .installed {
-            // Straight from the console list, so they show without paging the Store.
-            pool = model.cloudConsoles.flatMap(\.installed).map { t in
-                GameCatalog.shared.entry(titleID: t.baseID) ?? GameCatalog.shared.entry(name: t.name)
-                    ?? GameEntry(id: t.titleID, name: t.name, titleID: t.baseID)
-            }
-        } else {
-            pool = model.catalog
-        }
-        return pool.filter { e in
-            (q.isEmpty || GameNames.normalize(e.name).contains(q)) && (filter.show != .enhanced || isEnhanced(e))
+        return model.library.filter { g in
+            (q.isEmpty || GameNames.normalize(g.name).contains(q))
+                && (filter.show != .enhanced || g.profile != nil)
+                && (filter.show != .installed || model.installed(g.entry) != nil)
         }
     }
 
+    /// Enhanced profiles for games the account owns.
+    private var ownedEnhanced: [GameProfile] { SupportedGames.all.filter { model.owned($0) != nil } }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                header
-                if filter.query.isEmpty { enhancedRow }
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text(filter.query.isEmpty ? "ALL PS5 GAMES" : "RESULTS").font(V.caps).tracking(1.2).foregroundStyle(V.text3)
-                        Text("\(results.count)").font(V.caps).foregroundStyle(V.text3)
-                        Spacer()
-                        VSegmented(selection: $filter.show, options: model.psnLinked
-                                   ? [(.all, "All"), (.enhanced, "Enhanced"), (.installed, "On my PS5")]
-                                   : [(.all, "All"), (.enhanced, "Enhanced")])
-                    }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 200), spacing: 14)], spacing: 18) {
-                        ForEach(results) { e in GameCard(entry: e) }
-                    }
-                    if filter.show == .installed {
-                        if let err = model.cloudError {
-                            HStack(spacing: 10) {
-                                Text("Couldn't read your PS5 from PSN: \(err)").font(V.small).foregroundStyle(V.warn)
-                                Button("Retry") { model.refreshInstalled() }.buttonStyle(VButton(.secondary, compact: true))
-                            }
-                        } else if model.cloudConsoles.isEmpty {
-                            Text("Loading your PS5's games from PSN…").font(V.small).foregroundStyle(V.text3)
-                        }
+        if let p = model.openGame {
+            GamePage(profile: p)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    header
+                    if !model.psnLinked {
+                        linkPrompt
                     } else {
-                        LoadMoreSentinel(note: filter.query.isEmpty ? nil : "Searching as more of the Store loads…")
+                        if filter.query.isEmpty && !ownedEnhanced.isEmpty { enhancedRow }
+                        library
                     }
                 }
+                .padding(.horizontal, 32).padding(.vertical, 26)
             }
-            .padding(.horizontal, 32).padding(.vertical, 26)
+            .scrollIndicators(.never)
+            .onAppear {
+                model.refreshInstalled()
+                if !model.libraryLoaded { model.refreshLibrary() }
+            }
         }
-        .scrollIndicators(.never)
-        .onAppear { model.refreshInstalled() }
     }
 
     private var header: some View {
         HStack(alignment: .bottom, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Games").font(V.title(26))
-                Text(model.catalogStatus.isEmpty ? "PS5 games from the PlayStation Store" : model.catalogStatus)
+                Text(!model.psnLinked ? "Your PlayStation games"
+                     : model.libraryLoaded ? "\(model.library.count) games in your PlayStation library"
+                     : "Loading your PlayStation library…")
                     .font(V.small).foregroundStyle(V.text3)
             }
             Spacer()
-            TextField("Search games", text: $filter.query).textFieldStyle(VField()).frame(width: 240)
+            if model.psnLinked {
+                Button { model.refreshLibrary(); model.refreshInstalled() } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(VButton(.ghost, compact: true)).help("Reload your games from PSN")
+                TextField("Search your games", text: $filter.query).textFieldStyle(VField()).frame(width: 240)
+            }
+        }
+    }
+
+    private var linkPrompt: some View {
+        VCard {
+            HStack(spacing: 16) {
+                Image(systemName: "person.crop.circle.badge.plus").font(.system(size: 26, weight: .light)).foregroundStyle(V.text2)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Link your PlayStation account").font(V.label)
+                    Text("Pixel lists the games you own and have played, and shows which ones have an Enhanced profile.")
+                        .font(V.small).foregroundStyle(V.text3)
+                }
+                Spacer()
+                Button("Link PSN") { model.showPSNLink = true }.buttonStyle(VButton(.primary, compact: true))
+            }
         }
     }
 
@@ -90,7 +105,38 @@ struct GamesView: View {
                 Text("Tuned profiles, applied automatically when Pixel sees the game").font(V.small).foregroundStyle(V.text3)
             }
             HStack(spacing: 14) {
-                ForEach(SupportedGames.all) { p in EnhancedCard(profile: p) }
+                ForEach(ownedEnhanced) { p in EnhancedCard(profile: p) }
+            }
+        }
+    }
+
+    private var library: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(filter.query.isEmpty ? "YOUR GAMES" : "RESULTS").font(V.caps).tracking(1.2).foregroundStyle(V.text3)
+                Text("\(results.count)").font(V.caps).foregroundStyle(V.text3)
+                Spacer()
+                VSegmented(selection: $filter.show, options: [(.all, "All"), (.enhanced, "Enhanced"), (.installed, "On my PS5")])
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 180), spacing: 14)], spacing: 18) {
+                ForEach(results) { g in OwnedGameCard(game: g) }
+            }
+            if let err = model.libraryError {
+                HStack(spacing: 10) {
+                    Text("Couldn't read your games from PSN: \(err)").font(V.small).foregroundStyle(V.warn)
+                    Button("Retry") { model.refreshLibrary() }.buttonStyle(VButton(.secondary, compact: true))
+                }
+            } else if !model.libraryLoaded {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Loading your games from PSN…").font(V.small).foregroundStyle(V.text3)
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 18)
+            } else if results.isEmpty {
+                Text(filter.show == .enhanced ? "None of your games has an Enhanced profile yet."
+                     : filter.show == .installed ? (model.cloudError.map { "Couldn't read your PS5 from PSN: \($0)" } ?? "None of your games is installed on your PS5.")
+                     : filter.query.isEmpty ? "No games on this account yet." : "No game matches.")
+                    .font(V.small).foregroundStyle(V.text3)
             }
         }
     }
@@ -202,33 +248,54 @@ struct EnhancedCard: View {
         .clipShape(RoundedRectangle(cornerRadius: V.radius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: V.radius, style: .continuous).strokeBorder(hover.on ? V.accent.opacity(0.5) : V.line))
         .onHover { hover.on = $0 }
+        .contentShape(Rectangle())
+        .onTapGesture { model.openGame = profile }
+        .help("Open \(profile.fullName)")
         .contextMenu { Button("Set as now playing") { model.manualGame = .manual(profile) } }
     }
 }
 
-struct GameCard: View {
+/// One of the account's games. Enhanced ones open their page on click.
+struct OwnedGameCard: View {
     @EnvironmentObject var model: AppModel
-    let entry: GameEntry
+    let game: OwnedGame
     @StateObject private var hover = HoverState()
 
     var body: some View {
+        let entry = game.entry
+        let profile = game.profile
         VStack(alignment: .leading, spacing: 8) {
-            // A fixed 3:4 box with the art filled into it. Putting the
-            // scaledToFill image itself under .aspectRatio let wide (landscape)
-            // Store art report its filled size, so cards grew past their
-            // column and overlapped the neighbours.
+            // Fixed square box with the art filled in (PSN art is square). The
+            // image must not size the box: wide art would push cards into
+            // their neighbours.
             Color.clear
-                .aspectRatio(3.0 / 4.0, contentMode: .fit)
+                .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: .infinity)
-                .overlay { StoreImage(url: entry.coverURL) }
+                .overlay { StoreImage(url: game.imageURL ?? entry.coverURL) }
                 .clipped()
                 .contentShape(Rectangle())
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(hover.on ? V.accent.opacity(0.5) : V.line))
-                .overlay(alignment: .topTrailing) { if isEnhanced(entry) { EnhancedTag().padding(8) } }
+                .overlay(alignment: .topTrailing) { if profile != nil { EnhancedTag().padding(8) } }
+                .overlay(alignment: .topLeading) {
+                    HStack(spacing: 5) {
+                        if model.installed(entry) != nil {
+                            Image(systemName: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(V.text)
+                                .shadow(radius: 3).help("Installed on your PS5")
+                        }
+                        if game.platform == .ps4 {
+                            Text("PS4").font(.system(size: 9, weight: .bold)).foregroundStyle(V.text)
+                                .padding(.horizontal, 5).padding(.vertical, 2).background(.black.opacity(0.6), in: Capsule())
+                        }
+                    }
+                    .padding(8)
+                }
                 .overlay(alignment: .bottom) {
                     if hover.on {
-                        if model.installed(entry) != nil {
+                        if profile != nil {
+                            Text("View").font(.system(size: 11, weight: .semibold)).foregroundStyle(V.onAccent)
+                                .padding(.horizontal, 10).padding(.vertical, 4).background(V.accent, in: Capsule()).padding(10)
+                        } else if model.installed(entry) != nil {
                             PlayOnPS5Button(entry: entry).padding(10)
                         } else {
                             Button("Set as playing") { model.manualGame = .manual(entry) }
@@ -236,15 +303,10 @@ struct GameCard: View {
                         }
                     }
                 }
-                .overlay(alignment: .topLeading) {
-                    if model.installed(entry) != nil {
-                        Image(systemName: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(V.text)
-                            .shadow(radius: 3).padding(8).help("Installed on your PS5")
-                    }
-                }
                 .scaleEffect(hover.on ? 1.02 : 1)
                 .animation(.easeOut(duration: 0.15), value: hover.on)
-            Text(entry.name).font(.system(size: 12, weight: .medium)).foregroundStyle(V.text2).lineLimit(2)
+                .onTapGesture { if let profile { model.openGame = profile } }
+            Text(profile?.fullName ?? game.name).font(.system(size: 12, weight: .medium)).foregroundStyle(V.text2).lineLimit(2)
         }
         .onHover { hover.on = $0 }
         .contextMenu { Button("Set as now playing") { model.manualGame = .manual(entry) } }

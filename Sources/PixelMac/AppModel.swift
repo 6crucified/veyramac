@@ -49,6 +49,13 @@ final class AppModel: ObservableObject {
     @Published var cloudConsoles: [CloudConsole] = []
     @Published var launchingGame: String?
     @Published var cloudError: String?
+    /// The account's own games (purchases + play history), for the Games tab.
+    @Published var library: [OwnedGame] = []
+    @Published var libraryLoaded = false
+    @Published var libraryError: String?
+    private var libraryLoading = false
+    /// Enhanced game whose page is open in the Games tab.
+    @Published var openGame: GameProfile?
     @Published var sourceKind: SourceKind = .captureCard
     @Published var endpoints: [InputEndpoint] = []
     @Published var selectedEndpointID: String?
@@ -257,6 +264,30 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Reloads the account's games from PSN (Games tab).
+    func refreshLibrary() {
+        guard psnLinked, !libraryLoading else { return }
+        libraryLoading = true
+        libraryError = nil
+        Task {
+            do {
+                library = try await PSNLibrary.games()
+                FileHandle.standardError.write("psn: library \(library.count) games\n".data(using: .utf8)!)
+            } catch {
+                libraryError = error.localizedDescription
+                FileHandle.standardError.write("psn: library failed: \(error.localizedDescription)\n".data(using: .utf8)!)
+                if !PSNPresence.isLinked { psnLinked = false }
+            }
+            libraryLoaded = true
+            libraryLoading = false
+        }
+    }
+
+    /// The owned game an Enhanced profile matches (title ID, then name: other regions use other IDs).
+    func owned(_ p: GameProfile) -> OwnedGame? {
+        library.first { p.titleIDs.contains($0.titleID) } ?? library.first { SupportedGames.profile(name: $0.name) == p }
+    }
+
     /// The console and installed copy of a Store game, if any (title ID first, then name:
     /// a European console has other IDs than the US Store).
     func installed(_ e: GameEntry) -> (CloudConsole, InstalledTitle)? {
@@ -331,6 +362,9 @@ final class AppModel: ObservableObject {
         PSNPresence.unlink()
         psnLinked = false
         cloudConsoles = []
+        library = []
+        libraryLoaded = false
+        openGame = nil
         presenceGame = nil
         detectGame()
     }

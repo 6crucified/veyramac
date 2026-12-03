@@ -6,9 +6,9 @@ import PixelEngine
 import PixelInput
 
 final class GameFilter: ObservableObject {
-    enum Show: Hashable { case all, enhanced, installed }
     @Published var query = ""
-    @Published var show = Show.all
+    @Published var enhanced = false
+    @Published var installed = false
 }
 
 func isEnhanced(_ e: GameEntry) -> Bool { SupportedGames.profile(titleID: e.titleID, name: e.name) != nil }
@@ -33,8 +33,8 @@ struct GamesView: View {
         let q = GameNames.normalize(filter.query).trimmingCharacters(in: .whitespaces)
         return model.library.filter { g in
             (q.isEmpty || GameNames.normalize(g.name).contains(q))
-                && (filter.show != .enhanced || g.profile != nil)
-                && (filter.show != .installed || model.installed(g.entry) != nil)
+                && (!filter.enhanced || g.profile != nil)
+                && (!filter.installed || model.installed(g.entry) != nil)
         }
     }
 
@@ -42,8 +42,8 @@ struct GamesView: View {
     private var ownedEnhanced: [GameProfile] { SupportedGames.all.filter { model.owned($0) != nil } }
 
     var body: some View {
-        if let p = model.openGame {
-            GamePage(profile: p)
+        if let g = model.openGame {
+            GamePage(game: g).id(g.titleID)
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
@@ -116,7 +116,8 @@ struct GamesView: View {
                 Text(filter.query.isEmpty ? "YOUR GAMES" : "RESULTS").font(V.caps).tracking(1.2).foregroundStyle(V.text3)
                 Text("\(results.count)").font(V.caps).foregroundStyle(V.text3)
                 Spacer()
-                VSegmented(selection: $filter.show, options: [(.all, "All"), (.enhanced, "Enhanced"), (.installed, "On my PS5")])
+                FilterChip(title: "Enhanced", icon: "sparkles", isOn: $filter.enhanced)
+                FilterChip(title: "Installed", icon: "checkmark.circle", isOn: $filter.installed)
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140, maximum: 180), spacing: 14)], spacing: 18) {
                 ForEach(results) { g in OwnedGameCard(game: g) }
@@ -133,8 +134,10 @@ struct GamesView: View {
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 18)
             } else if results.isEmpty {
-                Text(filter.show == .enhanced ? "None of your games has an Enhanced profile yet."
-                     : filter.show == .installed ? (model.cloudError.map { "Couldn't read your PS5 from PSN: \($0)" } ?? "None of your games is installed on your PS5.")
+                Text(filter.installed && model.cloudError != nil ? "Couldn't read your PS5 from PSN: \(model.cloudError!)"
+                     : filter.enhanced && filter.installed ? "None of your installed games has an Enhanced profile."
+                     : filter.enhanced ? "None of your games has an Enhanced profile yet."
+                     : filter.installed ? "None of your games is installed on your PS5."
                      : filter.query.isEmpty ? "No games on this account yet." : "No game matches.")
                     .font(V.small).foregroundStyle(V.text3)
             }
@@ -253,13 +256,34 @@ struct EnhancedCard: View {
         .overlay(RoundedRectangle(cornerRadius: V.radius, style: .continuous).strokeBorder(hover.on ? V.accent.opacity(0.5) : V.line))
         .onHover { hover.on = $0 }
         .contentShape(Rectangle())
-        .onTapGesture { model.openGame = profile }
+        .onTapGesture { model.openGame = model.owned(profile) }
         .help("Open \(profile.fullName)")
         .contextMenu { Button("Set as now playing") { model.manualGame = .manual(profile) } }
     }
 }
 
-/// One of the account's games. Enhanced ones open their page on click.
+/// On/off filter for the games grid.
+struct FilterChip: View {
+    let title: String
+    let icon: String
+    @Binding var isOn: Bool
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: isOn ? "checkmark" : icon).font(.system(size: 10, weight: .semibold))
+                Text(title).font(.system(size: 12, weight: .medium))
+            }
+            .foregroundStyle(isOn ? V.onAccent : V.text2)
+            .padding(.horizontal, 11).padding(.vertical, 5)
+            .background(isOn ? V.accent : V.surfaceHi, in: Capsule())
+            .overlay(Capsule().strokeBorder(isOn ? .clear : V.line))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// One of the account's games; opens its page on click.
 struct OwnedGameCard: View {
     @EnvironmentObject var model: AppModel
     let game: OwnedGame
@@ -295,21 +319,11 @@ struct OwnedGameCard: View {
                     .padding(8)
                 }
                 .overlay(alignment: .bottom) {
-                    if hover.on {
-                        if profile != nil {
-                            Text("View").font(.system(size: 11, weight: .semibold)).foregroundStyle(V.onAccent)
-                                .padding(.horizontal, 10).padding(.vertical, 4).background(V.accent, in: Capsule()).padding(10)
-                        } else if model.installed(entry) != nil {
-                            PlayOnPS5Button(entry: entry).padding(10)
-                        } else {
-                            Button("Set as playing") { model.manualGame = .manual(entry) }
-                                .buttonStyle(VButton(.secondary, compact: true)).padding(10)
-                        }
-                    }
+                    if hover.on && model.installed(entry) != nil { PlayOnPS5Button(entry: entry).padding(10) }
                 }
                 .scaleEffect(hover.on ? 1.02 : 1)
                 .animation(.easeOut(duration: 0.15), value: hover.on)
-                .onTapGesture { if let profile { model.openGame = profile } }
+                .onTapGesture { model.openGame = game }
             Text(profile?.fullName ?? game.name).font(.system(size: 12, weight: .medium)).foregroundStyle(V.text2).lineLimit(2)
         }
         .onHover { hover.on = $0 }

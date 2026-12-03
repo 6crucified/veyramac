@@ -54,8 +54,8 @@ final class AppModel: ObservableObject {
     @Published var libraryLoaded = false
     @Published var libraryError: String?
     private var libraryLoading = false
-    /// Enhanced game whose page is open in the Games tab.
-    @Published var openGame: GameProfile?
+    /// Game whose page is open in the Games tab.
+    @Published var openGame: OwnedGame?
     @Published var sourceKind: SourceKind = .captureCard
     @Published var endpoints: [InputEndpoint] = []
     @Published var selectedEndpointID: String?

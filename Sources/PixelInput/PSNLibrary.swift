@@ -22,6 +22,11 @@ public struct OwnedGame: Sendable, Hashable, Identifiable {
     public var imageURL: URL?
     /// Bought or claimed on the account (false: only known from play history, e.g. a disc).
     public var purchased = false
+    /// When it was bought or claimed.
+    public var purchaseDate: Date?
+    /// Claimed through a subscription (PS Plus); playable while subscribed.
+    public var viaSubscription = false
+    public var firstPlayed: Date?
     public var lastPlayed: Date?
     public var playCount: Int?
     /// Seconds.
@@ -60,7 +65,7 @@ public enum PSNLibrary {
             var c = URLComponents(string: entitlementsURL)!
             c.queryItems = [
                 .init(name: "entitlementType", value: "1,2,3,4,5"),
-                .init(name: "fields", value: "titleMeta,gameMeta,conceptMeta"),
+                .init(name: "fields", value: "titleMeta,gameMeta,conceptMeta,rewardMeta"),
                 .init(name: "gameMetaPackageType", value: "PSGD,PS4GD"),
                 .init(name: "limit", value: String(limit)),
                 .init(name: "offset", value: String(offset)),
@@ -99,7 +104,7 @@ public enum PSNLibrary {
     }
 
     static func parseEntitlements(_ list: [[String: Any]]) -> [OwnedGame] {
-        list.compactMap { e in
+        return list.compactMap { e in
             if (e["activeFlag"] as? Bool) == false { return nil }          // expired (PS Plus ended, refunded)
             let title = e["titleMeta"] as? [String: Any]
             let game = e["gameMeta"] as? [String: Any]
@@ -107,25 +112,38 @@ public enum PSNLibrary {
             guard let id = baseTitleID(title?["titleId"] as? String) else { return nil }
             let name = (title?["name"] as? String) ?? (game?["name"] as? String) ?? (concept?["name"] as? String) ?? id
             let image = (title?["imageUrl"] as? String) ?? (game?["iconUrl"] as? String) ?? (concept?["iconUrl"] as? String)
-            return OwnedGame(titleID: id, name: name.trimmingCharacters(in: .whitespaces),
-                             platform: id.hasPrefix("PPSA") ? .ps5 : .ps4,
-                             imageURL: image.flatMap(URL.init(string:)), purchased: true)
+            var g = OwnedGame(titleID: id, name: name.trimmingCharacters(in: .whitespaces),
+                              platform: id.hasPrefix("PPSA") ? .ps5 : .ps4,
+                              imageURL: image.flatMap(URL.init(string:)), purchased: true)
+            g.purchaseDate = isoDate(e["activeDate"])
+            // rewardServiceType: 0 = bought; anything else = a subscription reward (PS Plus).
+            let reward = (e["rewardMeta"] as? [String: Any])?["rewardServiceType"]
+            let rewarded = (reward as? Int).map { $0 != 0 } ?? (reward as? String).map { !$0.isEmpty && $0 != "0" && $0 != "NONE" } ?? false
+            g.viaSubscription = (e["isSubscription"] as? Bool) == true || rewarded
+            return g
         }
     }
 
-    static func parsePlayed(_ list: [[String: Any]]) -> [OwnedGame] {
+    /// PSN timestamps, with or without fractional seconds.
+    static func isoDate(_ v: Any?) -> Date? {
+        guard let s = v as? String else { return nil }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let isoPlain = ISO8601DateFormatter()
-        func date(_ v: Any?) -> Date? { (v as? String).flatMap { iso.date(from: $0) ?? isoPlain.date(from: $0) } }
+        return iso.date(from: s) ?? ISO8601DateFormatter().date(from: s)
+    }
+
+    static func parsePlayed(_ list: [[String: Any]]) -> [OwnedGame] {
+        let date = isoDate
         return list.compactMap { t in
             guard let id = baseTitleID(t["titleId"] as? String), let name = t["name"] as? String else { return nil }
             let platform: OwnedGame.Platform = (t["category"] as? String) == "ps4_game" ? .ps4
                 : (t["category"] as? String) == "ps5_native_game" ? .ps5 : (id.hasPrefix("PPSA") ? .ps5 : .ps4)
-            return OwnedGame(titleID: id, name: name.trimmingCharacters(in: .whitespaces), platform: platform,
-                             imageURL: (t["imageUrl"] as? String).flatMap(URL.init(string:)),
-                             lastPlayed: date(t["lastPlayedDateTime"]), playCount: t["playCount"] as? Int,
-                             playTime: duration(t["playDuration"] as? String))
+            var g = OwnedGame(titleID: id, name: name.trimmingCharacters(in: .whitespaces), platform: platform,
+                              imageURL: (t["imageUrl"] as? String).flatMap(URL.init(string:)),
+                              lastPlayed: date(t["lastPlayedDateTime"]), playCount: t["playCount"] as? Int,
+                              playTime: duration(t["playDuration"] as? String))
+            g.firstPlayed = date(t["firstPlayedDateTime"])
+            return g
         }
     }
 
@@ -161,7 +179,7 @@ public enum PSNLibrary {
         for g in purchased where byID[g.titleID] == nil { byID[g.titleID] = g }
         for p in played {
             if var g = byID[p.titleID] {
-                g.lastPlayed = p.lastPlayed; g.playCount = p.playCount; g.playTime = p.playTime
+                g.lastPlayed = p.lastPlayed; g.playCount = p.playCount; g.playTime = p.playTime; g.firstPlayed = p.firstPlayed
                 if g.imageURL == nil { g.imageURL = p.imageURL }
                 byID[p.titleID] = g
             } else {
@@ -180,6 +198,8 @@ public enum PSNLibrary {
             keep.playTime = [keep.playTime, drop.playTime].compactMap { $0 }.reduce(nil) { ($0 ?? 0) + $1 }
             keep.playCount = [keep.playCount, drop.playCount].compactMap { $0 }.reduce(nil) { ($0 ?? 0) + $1 }
             if (drop.lastPlayed ?? .distantPast) > (keep.lastPlayed ?? .distantPast) { keep.lastPlayed = drop.lastPlayed }
+            if let f = drop.firstPlayed, f < (keep.firstPlayed ?? .distantFuture) { keep.firstPlayed = f }
+            if keep.purchaseDate == nil { keep.purchaseDate = drop.purchaseDate }
             byName[k] = keep
         }
         return byName.values.sorted {
@@ -194,12 +214,21 @@ public enum PSNLibrary {
 
     // MARK: HTTP
 
-    private static func get(_ url: URL, what: String) async throws -> [String: Any] {
+    static func get(_ url: URL, what: String) async throws -> [String: Any] {
+        try await getJSON(url, what: what) as? [String: Any] ?? [:]
+    }
+
+    /// Authorized GET. With PIXEL_DUMP_PSN=<dir>, also writes the raw reply there (development).
+    static func getJSON(_ url: URL, what: String) async throws -> Any {
         var req = URLRequest(url: url, timeoutInterval: 20)
         req.setValue("Bearer \(try await PSNPresence.accessToken())", forHTTPHeaderField: "Authorization")
         let (data, resp) = try await URLSession.shared.data(for: req)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(code), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        if let dir = ProcessInfo.processInfo.environment["PIXEL_DUMP_PSN"] {
+            let name = what.replacingOccurrences(of: " ", with: "-") + "-" + String(UInt32(truncatingIfNeeded: url.absoluteString.hashValue))
+            try? data.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".json"))
+        }
+        guard (200..<300).contains(code), let json = try? JSONSerialization.jsonObject(with: data) else {
             throw ProviderError("PSN \(what) unavailable (HTTP \(code))")
         }
         return json

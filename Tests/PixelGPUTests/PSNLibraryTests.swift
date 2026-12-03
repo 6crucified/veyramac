@@ -61,6 +61,51 @@ struct PSNLibraryTests {
         #expect(g[0].playTime == 3600 && g[0].purchased)
     }
 
+    @Test("Store details: the catalog's real shape")
+    func concept() {
+        let c: [String: Any] = [
+            "id": 10000730, "name": "Grand Theft Auto VI", "publisherName": "Rockstar Games", "minimumAge": 18,
+            "descriptions": [["type": "SHORT", "desc": "Experience the biggest GTA."],
+                             ["type": "LONG", "desc": "Vice City, USA.<br/><br/>Jason &amp; Lucia&rsquo;s story."]],
+            "releaseDate": ["date": "2026-11-18T23:00:00Z", "type": "DAY_MONTH_YEAR"],
+            "genres": ["ACTION"], "localizedGenres": [["value": "Action", "type": "ACTION"]],
+            "localizedSubGenres": [["value": "TPS", "type": "THIRD_PERSON_SHOOTER"]],
+            "contentRating": ["authority": "PEGI", "description": "PEGI 18", "name": "PEGI_18",
+                              "descriptors": [["description": "Drugs", "name": "PEGI_DRUGS"]],
+                              "interactiveElements": [["description": "In-Game Purchases"]]],
+            "compatibilityNotices": [["type": "NO_OF_PLAYERS", "value": 1], ["type": "REMOTE_PLAY_SUPPORTED", "value": true],
+                                     ["type": "OFFLINE_PLAY_MODE", "value": false]],
+            "accessibilityNotices": [["type": "LARGE_TEXT", "value": true], ["type": "MONO_AUDIO", "value": false]],
+            "starRating": ["score": 4.76, "total": 488908],
+            "defaultProduct": ["edition": ["name": "Ultimate Edition"], "skus": [["displayPrice": "$99.99"]]],
+            "media": ["images": [["type": "GAMEHUB_COVER_ART", "url": "https://x/hub.jpg"], ["type": "LOGO", "url": "https://x/logo.png"],
+                                 ["type": "SCREENSHOT", "url": "https://x/s1.jpg"]],
+                      "videos": [["type": "PREVIEW"]]],
+        ]
+        let d = PSNGameInfo.parseConcept(c)
+        #expect(d.shortDescription == "Experience the biggest GTA.")
+        #expect(d.description == "Vice City, USA.\n\nJason & Lucia’s story.")
+        #expect(d.releaseDate != nil && d.genres == ["Action"] && d.subGenres == ["TPS"])
+        #expect(d.rating == "PEGI 18" && d.ratingDescriptors == ["Drugs", "In-Game Purchases"])
+        #expect(d.features == ["1 player", "Remote Play"])
+        #expect(d.accessibility == ["Large Text"])
+        let total: Int = 488908
+        #expect(d.stars == 4.76 && d.ratingsCount == total)
+        #expect(d.edition == "Ultimate Edition" && d.price == "$99.99")
+        #expect(d.heroURL?.absoluteString == "https://x/hub.jpg" && d.logoURL != nil && d.screenshots.count == 1 && d.videoCount == 1)
+    }
+
+    @Test("Trophies: progress, counts and rarest")
+    func trophies() {
+        let t = PSNGameInfo.parseTrophies(["titles": [["npTitleId": "PPSA01547_00", "trophyTitles": [[
+            "progress": 30, "earnedTrophies": ["bronze": 15, "silver": 0, "gold": 1, "platinum": 0],
+            "definedTrophies": ["bronze": 46, "silver": 6, "gold": 2, "platinum": 1], "lastUpdatedDateTime": "2026-11-30T22:44:03Z",
+            "rarestTrophies": [["trophyName": "Heist", "trophyType": "bronze", "trophyEarnedRate": "2.6", "earned": true]]]]]]])
+        #expect(t?.progress == 30 && t?.earnedTotal == 16 && t?.definedTotal == 55)
+        #expect(t?.rarest.first?.earnedRate == 2.6 && t?.rarest.first?.earned == true)
+        #expect(PSNGameInfo.parseTrophies(["titles": [["npTitleId": "X", "trophyTitles": []]]]) == nil)
+    }
+
     @Test("Settings saved before the rename still decode")
     func legacyGenerator() throws {
         let v = try JSONDecoder().decode([FrameGenerator].self, from: Data(#"["Veyra optical flow","Pixel optical flow"]"#.utf8))

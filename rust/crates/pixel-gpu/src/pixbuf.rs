@@ -136,3 +136,63 @@ pub fn bgra_to_nv12(src: &PixelBuffer) -> Result<PixelBuffer, GpuError> {
     });
     Ok(dst)
 }
+
+/// CoreVideo pixel buffer pool (IOSurface-backed, Metal-compatible buffers).
+pub struct PixelBufferPool(CFRetained<objc2_core_video::CVPixelBufferPool>);
+
+unsafe impl Send for PixelBufferPool {}
+unsafe impl Sync for PixelBufferPool {}
+
+impl PixelBufferPool {
+    pub fn new(width: usize, height: usize, format: u32, minimum: i64) -> Result<Self, GpuError> {
+        use objc2_core_foundation::CFNumber;
+        use objc2_core_video::{
+            CVPixelBufferPool, kCVPixelBufferHeightKey, kCVPixelBufferPixelFormatTypeKey,
+            kCVPixelBufferPoolMinimumBufferCountKey, kCVPixelBufferWidthKey,
+        };
+        let empty: CFRetained<CFDictionary<CFType, CFType>> = CFDictionary::from_slices(&[], &[]);
+        let (w, h, f) = (CFNumber::new_i64(width as i64), CFNumber::new_i64(height as i64), CFNumber::new_i64(format as i64));
+        let keys: [&CFType; 5] = unsafe {
+            [
+                kCVPixelBufferPixelFormatTypeKey.as_ref(),
+                kCVPixelBufferWidthKey.as_ref(),
+                kCVPixelBufferHeightKey.as_ref(),
+                kCVPixelBufferIOSurfacePropertiesKey.as_ref(),
+                kCVPixelBufferMetalCompatibilityKey.as_ref(),
+            ]
+        };
+        let values: [&CFType; 5] = [f.as_ref(), w.as_ref(), h.as_ref(), empty.as_ref(), CFBoolean::new(true).as_ref()];
+        let attrs: CFRetained<CFDictionary<CFType, CFType>> = CFDictionary::from_slices(&keys, &values);
+        let n = CFNumber::new_i64(minimum);
+        let pool_attrs: CFRetained<CFDictionary<CFType, CFType>> =
+            CFDictionary::from_slices(&[unsafe { kCVPixelBufferPoolMinimumBufferCountKey }.as_ref()], &[n.as_ref()]);
+        let mut out: *mut CVPixelBufferPool = std::ptr::null_mut();
+        let r = unsafe {
+            CVPixelBufferPool::create(None, Some(pool_attrs.as_opaque()), Some(attrs.as_opaque()), NonNull::from(&mut out))
+        };
+        if r != kCVReturnSuccess || out.is_null() {
+            return Err(GpuError::Resource(format!("pixel buffer pool {r}")));
+        }
+        Ok(Self(unsafe { CFRetained::from_raw(NonNull::new_unchecked(out)) }))
+    }
+
+    pub fn buffer(&self) -> Result<PixelBuffer, GpuError> {
+        let mut out = std::ptr::null_mut();
+        let r = unsafe { objc2_core_video::CVPixelBufferPool::create_pixel_buffer(None, &self.0, NonNull::from(&mut out)) };
+        if r != kCVReturnSuccess || out.is_null() {
+            return Err(GpuError::Resource(format!("pool buffer {r}")));
+        }
+        Ok(PixelBuffer(unsafe { CFRetained::from_raw(NonNull::new_unchecked(out)) }))
+    }
+}
+
+/// Renders the synthetic scene into a buffer from `pool`.
+pub fn render_scene_into_pool(scene: &SyntheticScene, t: f64, pool: &PixelBufferPool) -> Result<PixelBuffer, GpuError> {
+    let pb = pool.buffer()?;
+    pb.with_locked(false, |planes| {
+        let (base, row) = planes[0];
+        let words = unsafe { std::slice::from_raw_parts_mut(base as *mut u32, row / 4 * scene.height) };
+        scene.render_into(t, words, row / 4);
+    });
+    Ok(pb)
+}

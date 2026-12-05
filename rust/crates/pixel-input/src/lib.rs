@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-#![allow(deprecated)]
+#![allow(deprecated, unused_unsafe)]
 //! Input backends: synthetic test pattern and video files, HDMI capture
 //! cards, PlayStation Remote Play (chiaki-ng), and the PSN web services the
 //! app uses (presence, library, Store details, console commands).

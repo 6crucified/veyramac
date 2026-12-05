@@ -211,10 +211,21 @@ unsafe impl Send for Processor {}
 unsafe impl Sync for Processor {}
 
 impl Drop for Processor {
+    // The last reference can go away inside one of the processor's own
+    // completion handlers (a pipelined upscaler dropped while a model run is
+    // in flight); endSession waits on the processor's queue, which would
+    // deadlock there, so end the session from another thread.
     fn drop(&mut self) {
-        unsafe { self.0.endSession() };
+        let p = SendProc(self.0.clone());
+        std::thread::spawn(move || {
+            let p = p;
+            unsafe { p.0.endSession() };
+        });
     }
 }
+
+struct SendProc(Retained<VTFrameProcessor>);
+unsafe impl Send for SendProc {}
 
 impl Processor {
     fn start(cfg: &ProtocolObject<dyn objc2_video_toolbox::VTFrameProcessorConfiguration>) -> Result<Self, GpuError> {

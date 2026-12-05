@@ -20,7 +20,7 @@ use crate::context::{Buffer, CommandBuffer, EncoderExt, MetalContext, Pipeline, 
 use crate::pixbuf::PixelBuffer;
 use crate::GpuError;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub enum QualityMode {
     Performance,
     #[default]

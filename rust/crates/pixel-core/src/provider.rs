@@ -14,6 +14,12 @@ pub enum ProviderState {
     Failed(String),
 }
 
+impl Default for ProviderState {
+    fn default() -> Self {
+        ProviderState::Idle
+    }
+}
+
 impl ProviderState {
     pub fn label(&self) -> String {
         match self {

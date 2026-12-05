@@ -267,11 +267,14 @@ impl ContentCadence {
 /// Decides whether frame generation should run for a content/output rate pair.
 /// A 60 fps Remote Play stream on a 60 Hz display is passed through untouched;
 /// a 30 fps game inside a 60 Hz capture is interpolated.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub enum FrameGenerationMode {
     #[default]
+    #[serde(rename = "Auto")]
     Auto,
+    #[serde(rename = "Always")]
     On,
+    #[serde(rename = "Off (pass-through)")]
     Off,
 }
 

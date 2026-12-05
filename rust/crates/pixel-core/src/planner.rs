@@ -41,11 +41,14 @@ pub enum PresentationDecision {
 /// How aggressively the output trades delay for guaranteed-ready frames.
 /// The planner waits for the p-th percentile of recent transport + processing
 /// time; a lower percentile means less delay but more late (duplicated) frames.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub enum LatencyMode {
+    #[serde(rename = "Lowest latency")]
     Lowest,
     #[default]
+    #[serde(rename = "Balanced")]
     Balanced,
+    #[serde(rename = "Smoothest")]
     Smoothest,
 }
 

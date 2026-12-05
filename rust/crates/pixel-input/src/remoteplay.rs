@@ -217,6 +217,10 @@ impl RemotePlayProvider {
         *self.rp.login_pin.lock().unwrap() = h;
     }
 
+    pub fn controls_only(&self) -> bool {
+        self.rp.controls_only.load(Ordering::Relaxed)
+    }
+
     pub fn audio(&self) -> &RemotePlayAudio {
         &self.rp.audio
     }

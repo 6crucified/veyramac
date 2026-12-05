@@ -36,7 +36,8 @@ use crate::{
     VideoFrame, VideoInputProvider, perr,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CaptureRequest {
     pub width: i32,
     pub height: i32,

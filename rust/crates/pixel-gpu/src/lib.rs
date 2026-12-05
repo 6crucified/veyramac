@@ -5,6 +5,8 @@
 
 pub mod context;
 pub mod interpolator;
+pub mod metalfx;
+pub mod neural;
 pub mod pixbuf;
 pub mod readback;
 

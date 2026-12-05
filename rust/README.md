@@ -13,12 +13,12 @@ cargo test
 | Crate | Replaces | Main deps | Status |
 |---|---|---|---|
 | `pixel-core` | `PixelCore` | none | **done**, all Swift tests ported (38 pass) |
-| `pixel-gpu` | `PixelGPU` | `objc2-metal`, `objc2-core-video`, `objc2-metal-fx`, `objc2-video-toolbox` | flow interpolation **done** (8 GPU tests, PSNR identical to Swift); NeuralVideo + MetalFX todo |
+| `pixel-gpu` | `PixelGPU` | `objc2-metal`, `objc2-core-video`, `objc2-metal-fx`, `objc2-video-toolbox` | **done**: flow interpolation, MetalFX, Apple AI upscale + frame gen (13 GPU tests, PSNR identical to Swift). PipelinedUpscaler moves to pixel-engine |
 | `pixel-input` | `PixelInput` | `objc2-av-foundation`, `objc2-video-toolbox`, `reqwest`, `security-framework` | todo |
 | `chiaki-sys` | `CChiakiBridge` | `cc`, `bindgen` over `pixel_remoteplay.h` | todo |
 | `pixel-engine` | `PixelEngine` | `objc2-quartz-core` (CAMetalLayer, CADisplayLink) | todo |
 | `pixel-app` | `PixelMac` | `gpui` | todo |
-| `pixel-bench` | `PixelBench` | `clap` | todo |
+| `pixel-bench` | `PixelBench` | none yet | `gpu` mode done; `live`, `file`, `test` need the engine |
 
 ## Phases
 

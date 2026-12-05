@@ -1,0 +1,12 @@
+[package]
+name = "pixel-bench"
+description = "Headless benchmarks (port of PixelBench)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+pixel-core = { path = "../pixel-core" }
+pixel-gpu = { path = "../pixel-gpu" }
+objc2-metal = "0.3.2"

@@ -84,6 +84,7 @@ pub fn root(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> impl IntoElem
                 .flex_col()
                 .flex_1()
                 .h_full()
+                .min_w_0()
                 .child(top_bar(m, cx))
                 .child(hline())
                 .child(div().flex_1().min_h_0().child(pane)),
@@ -179,11 +180,11 @@ fn sidebar_switch(id: &'static str, icon: &str, t: &str, on: bool, f: impl Fn(bo
     div()
         .flex()
         .items_center()
-        .gap(px(11.))
-        .px(px(20.))
+        .gap(px(8.))
+        .px(px(16.))
         .pb(px(8.))
         .child(div().w(px(18.)).text_size(px(13.)).text_color(if on { accent() } else { text3() }).child(icon.to_string()))
-        .child(div().flex_1().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(text2()).truncate().child(t.to_string()))
+        .child(div().flex_1().flex_basis(px(0.)).min_w_0().text_size(px(12.5)).font_weight(FontWeight::MEDIUM).text_color(text2()).truncate().child(t.to_string()))
         .child(switch(id, on, f))
 }
 

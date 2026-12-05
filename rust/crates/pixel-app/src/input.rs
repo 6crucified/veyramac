@@ -48,6 +48,7 @@ impl TextInput {
         self
     }
 
+    #[allow(dead_code)]
     pub fn on_submit(mut self, f: impl Fn(&str, &mut Window, &mut App) + 'static) -> Self {
         self.on_submit = Some(Box::new(f));
         self
@@ -56,10 +57,6 @@ impl TextInput {
     pub fn set_text(&mut self, t: &str, cx: &mut Context<Self>) {
         self.text = t.to_string();
         cx.notify();
-    }
-
-    pub fn is_focused(&self, window: &Window) -> bool {
-        self.focus.is_focused(window)
     }
 
     fn insert(&mut self, s: &str) {

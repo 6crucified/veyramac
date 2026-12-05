@@ -43,6 +43,7 @@ struct KeptFrame {
     id: u64,
     slot: Arc<FrameSlot>,
     time: f64,
+    #[allow(dead_code)]
     arrival: f64,
     motion_ready: bool,
 }
@@ -50,6 +51,7 @@ struct KeptFrame {
 #[derive(Clone, Copy)]
 struct AiPair {
     b: u64,
+    #[allow(dead_code)]
     arrival: f64,
     motion_done: bool,
     motion_ok: bool,

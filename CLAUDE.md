@@ -4,6 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Pixel for macOS: native Apple Silicon port of [Veyra](https://github.com/Likely7/Veyra-NRVideo) (Windows/D3D12, GPL-3.0). Real-time frame interpolation (30 → 60 fps) of PS5 gameplay from an HDMI capture card, PlayStation Remote Play, or a file. Upstream's frame synthesis uses NVIDIA/AMD/Intel runtimes that do not exist on macOS; this port re-implements Veyra's algorithms (DIS optical flow, FlowClaim/FlowFill, ContentDedup/Cadence) in Metal. See `NOTICE.md` for the upstream-file → port-file mapping.
 
+## Rust rewrite (branch `rust-rewrite`)
+
+The app is being rewritten in Rust under `rust/` (Cargo workspace, UI in gpui). `scripts/build-app.sh` builds `build/Pixel.app` from it (`cargo build --release -p pixel-app`); the Swift sources below are kept for reference until cutover. Same constraints apply: CLT only (gpui feature `runtime_shaders`, Metal shaders compiled at runtime), never link x86_64 Homebrew, same Keychain services, bundle ID and UserDefaults keys as the Swift app. See `rust/README.md` for the crate map and app notes (test switches `PIXEL_NO_KEYCHAIN`, `PIXEL_PANE`, `PIXEL_DEBUG_VIEWS`).
+
 ## Toolchain constraints (important)
 
 The project builds with the **Command Line Tools only**; full Xcode is not required and may not be installed. This drives several non-obvious choices — keep them:

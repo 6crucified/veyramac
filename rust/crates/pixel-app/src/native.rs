@@ -8,7 +8,7 @@ use std::cell::Cell;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSAlert, NSEvent, NSMenu, NSMenuItem, NSOpenPanel, NSScreen, NSView, NSWindow};
+use objc2_app_kit::{NSEvent, NSMenu, NSMenuItem, NSOpenPanel, NSScreen, NSView, NSWindow};
 use objc2_foundation::{NSArray, NSString, NSURL, NSUserDefaults};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
@@ -76,14 +76,6 @@ pub fn open_video_panel() -> Option<String> {
         return None;
     }
     panel.URL().and_then(|u: Retained<NSURL>| u.path()).map(|p| p.to_string())
-}
-
-pub fn alert(message: &str) {
-    let Some(mtm) = MainThreadMarker::new() else { return };
-    let a = NSAlert::new(mtm);
-    a.setMessageText(&NSString::from_str("Pixel"));
-    a.setInformativeText(&NSString::from_str(message));
-    a.runModal();
 }
 
 pub fn open_url(url: &str) {

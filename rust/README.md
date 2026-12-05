@@ -1,7 +1,7 @@
 # Pixel in Rust
 
 Full rewrite of Pixel (Swift/SwiftUI) in Rust, UI in [gpui](https://github.com/zed-industries/zed/tree/main/crates/gpui).
-The Swift app under `../Sources` stays the shipping app until the Rust one reaches parity.
+`scripts/build-app.sh` now builds `build/Pixel.app` from this workspace. The Swift sources under `../Sources` stay for reference until the Rust app has been used day to day.
 
 ```bash
 cargo build
@@ -12,13 +12,13 @@ cargo test
 
 | Crate | Replaces | Main deps | Status |
 |---|---|---|---|
-| `pixel-core` | `PixelCore` | none | **done**, all Swift tests ported (38 pass) |
-| `pixel-gpu` | `PixelGPU` | `objc2-metal`, `objc2-core-video`, `objc2-metal-fx`, `objc2-video-toolbox` | **done**: flow interpolation, MetalFX, Apple AI upscale + frame gen (13 GPU tests, PSNR identical to Swift). PipelinedUpscaler moves to pixel-engine |
-| `pixel-input` | `PixelInput` | `objc2-av-foundation`, `objc2-video-toolbox`, `reqwest`, `security-framework` | todo |
-| `chiaki-sys` | `CChiakiBridge` | `cc`, `bindgen` over `pixel_remoteplay.h` | todo |
-| `pixel-engine` | `PixelEngine` | `objc2-quartz-core` (CAMetalLayer, CADisplayLink) | todo |
-| `pixel-app` | `PixelMac` | `gpui` | todo |
-| `pixel-bench` | `PixelBench` | none yet | `gpu` mode done; `live`, `file`, `test` need the engine |
+| `pixel-core` | `PixelCore` | none | **done** (38 tests) |
+| `pixel-gpu` | `PixelGPU` | `objc2-metal`, `objc2-core-video`, `objc2-metal-fx`, `objc2-video-toolbox` | **done**: flow interpolation, MetalFX, Apple AI upscale + frame gen (13 GPU tests, PSNR identical to Swift) |
+| `pixel-input` | `PixelInput` | `objc2-av-foundation`, `objc2-video-toolbox`, `ureq`, `security-framework` | **done**: file, capture card, Remote Play, PSN, discovery, keychain, gamepad, haptics (18 tests) |
+| `chiaki-sys` | `CChiakiBridge` | `cc` over `pixel_remoteplay.h` | **done** (same defines and Mbed TLS 2.28 headers as Swift) |
+| `pixel-engine` | `PixelEngine` | `objc2-quartz-core` (CAMetalLayer, CADisplayLink) | **done**: engine, presentation view, pipelined upscaler, performance test (8 tests) |
+| `pixel-app` | `PixelMac` | `gpui` (`runtime_shaders`, CLT only) | **done**: every pane, onboarding, sheets, menus; video views sit under gpui's view |
+| `pixel-bench` | `PixelBench` | none | **done**: `gpu`, `live`, `test`, `sr`, `devices`, `file`, `clip` |
 
 ## Phases
 
@@ -45,3 +45,16 @@ cargo test
 - chiaki-ng: same pinned commit, Mbed TLS 2.28, identical defines (struct layout must match).
 - Engine invariants (slot ref-counting, no `presentLock` → engine-queue wait, per-slot readback
   buffers, ≤2 ingests in flight) hold in the Rust engine too.
+
+## App notes
+
+- Video: the engine's `PresentationView`s (CAMetalLayer + CADisplayLink) are added under
+  gpui's view in the same window; gpui draws with a transparent background, so overlays
+  still draw on top of the picture. A `canvas` element reports the slot's bounds each frame.
+- gpui layout: `flex_1()` has a 0 % basis, which behaves like content width inside scroll
+  containers; use `.flex_basis(px(0.)).min_w_0()` where columns must share space.
+- macOS stops drawing covered windows (gpui and the video views both pause), so a window
+  screenshot of a covered window is stale.
+- Test switches: `PIXEL_NO_KEYCHAIN=1` (skip Keychain reads, avoids the access prompt each
+  rebuild), `PIXEL_PANE=<pane title>` (open a pane), `PIXEL_DEBUG_VIEWS=1` (log video view
+  frames), plus `PIXEL_AUTOSTART=pattern|remoteplay` as before.

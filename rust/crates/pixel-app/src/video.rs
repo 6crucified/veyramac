@@ -114,6 +114,10 @@ impl VideoHost {
         // gpui is top-left; AppKit bottom-left within the superview.
         s.view.set_frame(gframe.origin.x + x, gframe.origin.y + gframe.size.height - y - h, w, h, scale);
         s.view.view.setHidden(false);
+        if std::env::var_os("PIXEL_DEBUG_VIEWS").is_some() {
+            let f = s.view.view.frame();
+            eprintln!("video: {mode:?} frame ({:.0},{:.0} {:.0}x{:.0}) super {} subviews {} gframe {:?}", f.origin.x, f.origin.y, f.size.width, f.size.height, sup.class().name().to_str().unwrap_or("?"), sup.subviews().len(), gframe);
+        }
         if mode == ViewMode::Output {
             i.output_rect = Some(b);
         }

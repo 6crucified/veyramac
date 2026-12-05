@@ -141,6 +141,7 @@ pub struct CaptureCardProvider {
     output_queue: dispatch2::DispatchRetained<DispatchQueue>,
 }
 
+#[allow(dead_code)] // keeps the delegate alive
 struct DelegateBox(Retained<CaptureDelegate>);
 unsafe impl Send for DelegateBox {}
 

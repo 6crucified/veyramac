@@ -365,7 +365,7 @@ pub fn remote_play(m: &mut AppModel, cx: &mut Cx) -> impl IntoElement {
                         div()
                             .flex()
                             .gap(px(8.))
-                            .child(div().flex_1().child(m.forms.rp_account.clone()))
+                            .child(div().flex_1().flex().flex_col().child(m.forms.rp_account.clone()))
                             .child(button("signin", "Sign in…", Kind::Secondary, false, true, act(cx, |m, _, _| m.open_sign_in(SignInKind::AccountId)))),
                     )
                     .child(m.forms.rp_pin.clone())
@@ -672,8 +672,8 @@ pub fn keyboard(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
             .flex()
             .gap(px(20.))
             .when(!enabled, |d| d.opacity(0.5))
-            .child(div().flex_1().flex().flex_col().gap(px(24.)).children(groups[..3].iter().map(|g| group(*g, cx))))
-            .child(div().flex_1().flex().flex_col().gap(px(24.)).children(groups[3..].iter().map(|g| group(*g, cx))))
+            .child(div().flex_1().flex_basis(px(0.)).min_w_0().flex().flex_col().gap(px(24.)).children(groups[..3].iter().map(|g| group(*g, cx))))
+            .child(div().flex_1().flex_basis(px(0.)).min_w_0().flex().flex_col().gap(px(24.)).children(groups[3..].iter().map(|g| group(*g, cx))))
             .into_any_element(),
     ];
     page(

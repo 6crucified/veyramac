@@ -44,6 +44,7 @@ pub fn view(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> impl IntoElem
                         .flex()
                         .flex_col()
                         .flex_1()
+                        .min_w_0()
                         .gap(px(12.))
                         .when(live || m.manual_game.is_some(), |d| d.child(now_playing(m, cx)))
                         .child(player(m, live, window, cx)),
@@ -53,9 +54,10 @@ pub fn view(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> impl IntoElem
         .child(
             div()
                 .flex()
+                .min_w_0()
                 .gap(px(14.))
                 .child(div().flex_1().min_w(px(220.)).child(fps_meter(&m.fps, live)))
-                .child(controller_panel(m, cx)),
+                .child(div().flex_shrink().min_w_0().overflow_hidden().child(controller_panel(m, cx))),
         )
 }
 
@@ -97,10 +99,8 @@ fn player(m: &AppModel, live: bool, _window: &mut Window, cx: &mut Cx) -> impl I
         .child(
             // 16:9 box fitted in the available space
             div()
-                .relative()
-                .max_w_full()
-                .max_h_full()
-                .size_full()
+                .absolute()
+                .inset_0()
                 .rounded(px(14.))
                 .border_1()
                 .border_color(line())
@@ -234,6 +234,7 @@ fn stats_column(m: &AppModel, live: bool, cx: &mut Cx) -> impl IntoElement {
     };
     div()
         .w(px(176.))
+        .flex_none()
         .h_full()
         .flex()
         .flex_col()

@@ -216,6 +216,12 @@ pub struct AppModel {
     pub sign_in_working: bool,
 }
 
+/// PIXEL_NO_KEYCHAIN=1 skips Keychain reads at launch (test runs of fresh builds,
+/// which macOS would otherwise stop with an access prompt).
+fn no_keychain() -> bool {
+    std::env::var_os("PIXEL_NO_KEYCHAIN").is_some()
+}
+
 fn stored_switch(key: &str) -> bool {
     native::get_bool(key).or_else(|| native::get_bool("enhancementsEnabled")).unwrap_or(true)
 }
@@ -266,7 +272,7 @@ impl AppModel {
             catalog_status: String::new(),
             catalog_loading: false,
             show_game_picker: false,
-            psn_linked: psn::is_linked(),
+            psn_linked: !no_keychain() && psn::is_linked(),
             show_psn_link: false,
             presence_game: None,
             cloud_consoles: vec![],
@@ -287,7 +293,7 @@ impl AppModel {
             is_busy: false,
             alert: None,
             consoles: vec![],
-            paired: keychain::all_consoles(),
+            paired: if no_keychain() { vec![] } else { keychain::all_consoles() },
             pairing_status: None,
             login_pin_request: None,
             selected_screen: 0,
@@ -313,6 +319,12 @@ impl AppModel {
             sign_in_status: None,
             sign_in_working: false,
         };
+        // PIXEL_PANE=<title> opens that pane (test runs).
+        if let Ok(p) = std::env::var("PIXEL_PANE") {
+            if let Some(p) = Pane::ALL.iter().find(|x| x.title().eq_ignore_ascii_case(&p)) {
+                m.pane = *p;
+            }
+        }
         m.push_settings();
         m.start_loops(cx);
         m.refresh_endpoints(cx);

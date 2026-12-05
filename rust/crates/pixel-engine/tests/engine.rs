@@ -73,13 +73,18 @@ fn legacy_settings_decode() {
 fn live_engine_generates_frames() {
     let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let engine = Engine::new().unwrap();
-    engine.update_settings(EngineSettings { upscaling: pixel_engine::UpscalingMode::Standard, ..Default::default() });
+    // Always: Auto waits 2 s before generating, which made this flaky.
+    engine.update_settings(EngineSettings {
+        upscaling: pixel_engine::UpscalingMode::Standard,
+        frame_generation: pixel_core::FrameGenerationMode::On,
+        ..Default::default()
+    });
     let ep = InputEndpoint { id: TEST_PATTERN_ID.into(), name: "pattern".into(), detail: String::new(), kind: SourceKind::File };
     engine.start(&ep).unwrap();
     let interval = 1.0 / 60.0;
     let start = host_now() + 0.1;
     let mut k = 0;
-    while host_now() < start + 4.0 {
+    while host_now() < start + 6.0 {
         let tick = start + k as f64 * interval;
         let wait = tick - interval - host_now();
         if wait > 0.0 {

@@ -134,6 +134,8 @@ pub fn row_tinted(title: impl Into<SharedString>, note: Option<String>, note_col
                         .flex_col()
                         .gap(px(3.))
                         .flex_1()
+                        .min_w_0()
+                        .flex_basis(px(0.))
                         .child(label(title))
                         .when_some(note, |d, n| d.child(div().text_size(px(11.5)).text_color(note_color).child(n))),
                 )
@@ -344,13 +346,14 @@ pub fn filter_chip(id: &str, title: &str, icon: &str, on: bool, toggle: impl Fn(
 
 /// Page scaffold: big title, optional subtitle, scrolling content.
 pub fn page(id: &str, title_text: &str, subtitle: Option<String>, max_width: f32, content: Vec<AnyElement>) -> Stateful<Div> {
-    div().id(SharedString::from(id.to_string())).size_full().overflow_y_scroll().child(
+    div().id(SharedString::from(id.to_string())).size_full().flex().flex_col().overflow_y_scroll().child(
         div()
             .flex()
             .flex_col()
             .gap(px(28.))
             .px(px(36.))
             .py(px(28.))
+            .w_full()
             .max_w(px(max_width))
             .child(
                 div()

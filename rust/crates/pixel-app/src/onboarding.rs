@@ -280,7 +280,7 @@ fn sign_in_step(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(div().flex_1().child(m.forms.ob_account.clone()))
+                    .child(div().flex_1().flex().flex_col().child(m.forms.ob_account.clone()))
                     .child(button("ob-cont", "Continue", Kind::Secondary, true, !account.is_empty(), act(cx, |m, _, _| m.onboarding.step = 2))),
             )
         })

@@ -188,6 +188,7 @@ impl FileAudioPlayer {
             let out: &AVAssetReaderOutput = &out;
             let delay = self.target_delay();
             let mut first = true;
+            #[allow(unused_assignments)]
             let mut queued_until = anchor_host + delay;
             let mut reanchor: Option<f64> = None;
             while self.current(g) {

@@ -163,16 +163,42 @@ impl Worker {
 }
 
 /// Sleeps until host time `t`, waking early when `stop` is set.
+/// Coarse sleeps until 2 ms before `t`, then a precise Mach wait (plain
+/// sleeps are coalesced by the kernel and overshoot by several ms, which
+/// showed up as transport delay and planner latency).
 pub fn sleep_until(t: f64, stop: &std::sync::atomic::AtomicBool) {
+    unsafe extern "C" {
+        fn mach_wait_until(deadline: u64) -> i32;
+    }
     loop {
         let d = t - host_now();
         if d <= 0.0 || stop.load(std::sync::atomic::Ordering::Relaxed) {
             return;
         }
-        std::thread::sleep(std::time::Duration::from_secs_f64(d.min(0.05)));
+        if d <= 0.002 {
+            unsafe { mach_wait_until(clock::host_ticks_from_seconds(t)) };
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_secs_f64((d - 0.002).min(0.05)));
     }
 }
 
 pub(crate) fn perr(s: impl Into<String>) -> ProviderError {
     ProviderError(s.into())
+}
+
+/// Thread quality of service (Apple's scheduler: performance cores and
+/// prompt wake-ups for interactive work, like Swift's `.userInteractive`).
+#[derive(Clone, Copy, Debug)]
+pub enum Qos {
+    UserInteractive = 0x21,
+    UserInitiated = 0x19,
+}
+
+/// Sets the calling thread's QoS class.
+pub fn set_thread_qos(q: Qos) {
+    unsafe extern "C" {
+        fn pthread_set_qos_class_self_np(class: u32, relative_priority: i32) -> i32;
+    }
+    unsafe { pthread_set_qos_class_self_np(q as u32, 0) };
 }

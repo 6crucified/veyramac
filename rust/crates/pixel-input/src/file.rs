@@ -94,6 +94,7 @@ impl FileVideoProvider {
         let core = self.core.clone();
         let (content_rate, transport) = *self.pattern_rates.lock().unwrap();
         self.worker.spawn("pixel.pattern", move |stop| {
+            crate::set_thread_qos(crate::Qos::UserInitiated);
             let scene = SyntheticScene::new(1920, 1080, (24, -6), (-30, 12), 300, 7);
             let Ok(pool) = PixelBufferPool::new(1920, 1080, fourcc::BGRA, 6) else {
                 core.set_state(ProviderState::Failed("pixel buffer pool".into()));
@@ -148,6 +149,7 @@ impl FileVideoProvider {
 
 fn play_loop(core: Arc<ProviderCore>, audio: Arc<FileAudioPlayer>, asset: AssetBox, fps: f64, looping: bool, stop: Arc<AtomicBool>) {
     let AssetBox(asset, track) = asset;
+    crate::set_thread_qos(crate::Qos::UserInitiated);
     core.set_state(ProviderState::Running);
     let mut host_base = host_now() + 0.05;
     let mut first_pass = true;

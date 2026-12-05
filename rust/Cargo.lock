@@ -785,9 +785,20 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 name = "pixel-bench"
 version = "0.1.0"
 dependencies = [
+ "block2",
+ "objc2",
+ "objc2-av-foundation",
+ "objc2-avf-audio",
+ "objc2-core-audio-types",
+ "objc2-core-foundation",
+ "objc2-core-media",
+ "objc2-core-video",
+ "objc2-foundation",
  "objc2-metal",
  "pixel-core",
+ "pixel-engine",
  "pixel-gpu",
+ "pixel-input",
 ]
 
 [[package]]

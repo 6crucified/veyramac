@@ -251,6 +251,7 @@ impl GamepadForwarder {
         let thread = std::thread::Builder::new()
             .name("pixel.gamepad".into())
             .spawn(move || {
+                crate::set_thread_qos(crate::Qos::UserInteractive);
                 let mut last = VRPController::default();
                 let mut tick = 0u32;
                 while !s2.load(Ordering::Relaxed) {

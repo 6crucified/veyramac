@@ -366,6 +366,7 @@ impl PresentationView {
             .name(name.into())
             .spawn(move || {
                 let boxed = boxed;
+                pixel_input::set_thread_qos(pixel_input::Qos::UserInteractive);
                 let rl = NSRunLoop::currentRunLoop();
                 unsafe {
                     boxed.0.addToRunLoop_forMode(&rl, NSRunLoopCommonModes);

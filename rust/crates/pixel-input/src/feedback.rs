@@ -291,7 +291,10 @@ impl ControllerFeedback {
                 let _ = t2.send(Msg::Tick);
             }
         });
-        std::thread::Builder::new().name("pixel.feedback".into()).spawn(move || Router::default().run(rx)).ok();
+        std::thread::Builder::new().name("pixel.feedback".into()).spawn(move || {
+            crate::set_thread_qos(crate::Qos::UserInteractive);
+            Router::default().run(rx)
+        }).ok();
         Self { tx, alive }
     }
 

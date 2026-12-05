@@ -104,6 +104,10 @@ struct Inner {
     provider: Mutex<Option<SourceKind>>,
     controls_cancel: Mutex<Arc<AtomicBool>>,
     controls_thread: Mutex<Option<std::thread::JoinHandle<()>>>,
+    /// GPU utilisation, memory MB, thermal label, thermal level: sampled on
+    /// their own thread (the IOKit query takes ~6 ms and stalled the engine
+    /// thread four times a second, adding ~9 ms of planner latency).
+    system: Mutex<(Option<f64>, f64, String, i64)>,
 }
 
 unsafe impl Send for Inner {}
@@ -225,7 +229,7 @@ impl EngineState {
         if quality_rank(self.gpu_quality_cap) < quality_rank(q) {
             q = self.gpu_quality_cap;
         }
-        if settings.thermal_adaptation && monitor::thermal_level() >= 2 {
+        if settings.thermal_adaptation && self.inner.system.lock().unwrap().3 >= 2 {
             q = QualityMode::Performance;
         }
         // With Apple AI generating the pictures, motion only gates scene cuts
@@ -627,7 +631,7 @@ impl EngineState {
 
     fn publish_metrics(&mut self) {
         let inner = self.inner.clone();
-        let level = monitor::thermal_level();
+        let (gpu_util, memory_mb, thermal, level) = self.inner.system.lock().unwrap().clone();
         if level != self.last_thermal {
             self.last_thermal = level;
             self.apply_thermal_policy();
@@ -673,9 +677,9 @@ impl EngineState {
         m.motion_gpu_ms = p50(&self.motion_gpu);
         m.synth_gpu_ms = p50(&inner.synth_gpu.lock().unwrap());
         m.processing_ms = p50(&self.processing);
-        m.gpu_utilization = monitor::gpu_utilization();
-        m.memory_mb = monitor::memory_footprint_mb();
-        m.thermal = monitor::thermal_label();
+        m.gpu_utilization = gpu_util;
+        m.memory_mb = memory_mb;
+        m.thermal = thermal;
         m.quality = self.effective_quality;
         m.repeats_removed = cs.repeats;
         m.hud_only_repeats = cs.partial_repeats;
@@ -851,7 +855,22 @@ impl Engine {
             provider: Mutex::new(None),
             controls_cancel: Mutex::new(Arc::new(AtomicBool::new(false))),
             controls_thread: Mutex::new(None),
+            system: Mutex::new((None, 0.0, monitor::thermal_label(), monitor::thermal_level())),
         });
+        {
+            let weak = Arc::downgrade(&inner);
+            std::thread::Builder::new()
+                .name("pixel.monitor".into())
+                .spawn(move || {
+                    while let Some(inner) = weak.upgrade() {
+                        let s = (monitor::gpu_utilization(), monitor::memory_footprint_mb(), monitor::thermal_label(), monitor::thermal_level());
+                        *inner.system.lock().unwrap() = s;
+                        drop(inner);
+                        std::thread::sleep(Duration::from_millis(500));
+                    }
+                })
+                .expect("monitor thread");
+        }
         let sink = Arc::new(Sink { inner: Arc::downgrade(&inner) });
         let weak: Weak<dyn FrameSink> = Arc::downgrade(&(sink.clone() as Arc<dyn FrameSink>));
         inner.capture_card.set_sink(Some(weak.clone()));
@@ -1280,6 +1299,7 @@ impl Engine {
 }
 
 fn run_engine(mut st: EngineState, rx: Receiver<Job>) {
+    pixel_input::set_thread_qos(pixel_input::Qos::UserInteractive);
     let mut last = Instant::now();
     loop {
         match rx.recv_timeout(Duration::from_millis(250).saturating_sub(last.elapsed())) {

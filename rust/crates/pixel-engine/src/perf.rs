@@ -374,6 +374,7 @@ impl PerformanceTest {
             let (latest, failure, stop, gen_times, late_sources, ai_gen) =
                 (latest.clone(), failure.clone(), stop.clone(), gen_times.clone(), late_sources.clone(), ai_gen.clone());
             std::thread::spawn(move || {
+                pixel_input::set_thread_qos(pixel_input::Qos::UserInteractive);
                 let (frames, outputs) = (frames, outputs);
                 let r = (|| -> Result<(), String> {
                     let mut prev: Option<Arc<FrameSlot>> = None;

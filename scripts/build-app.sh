@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds Pixel.app (arm64, release) with SwiftPM and the Command Line Tools —
+# Builds Pixel.app (arm64, release) with Cargo (Rust, gpui) and the Command Line Tools —
 # full Xcode is not required. Output: build/Pixel.app
 #
 #   scripts/build-app.sh            # release build + bundle + ad-hoc signature
@@ -12,8 +12,8 @@ if [ ! -f ThirdParty/chiaki/lib/libchiaki.a ]; then
   echo "note: Remote Play backend not built (scripts/build-chiaki.sh). Building without it." >&2
 fi
 
-swift build -c release --arch arm64 --product PixelMac
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/PixelMac"
+(cd rust && cargo build --release -p pixel-app)
+BIN="rust/target/release/Pixel"
 VERSION="$(cat VERSION 2>/dev/null || echo 0.1.0)"
 
 APP="build/Pixel.app"

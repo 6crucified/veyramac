@@ -1,0 +1,34 @@
+[package]
+name = "pixel-app"
+description = "Pixel for macOS: the app (gpui UI)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "Pixel"
+path = "src/main.rs"
+
+[dependencies]
+pixel-core = { path = "../pixel-core" }
+pixel-gpu = { path = "../pixel-gpu" }
+pixel-input = { path = "../pixel-input" }
+pixel-engine = { path = "../pixel-engine" }
+gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "runtime_shaders"] }
+objc2 = "0.6.5"
+block2 = "0.6.2"
+serde_json = "1.0.154"
+url = "2"
+ureq = "3.6.0"
+raw-window-handle = "0.6"
+libc = "0.2.191"
+dispatch2 = "0.3.1"
+serde = { version = "1.0.229", features = ["derive"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+objc2-foundation = "0.3.2"
+objc2-core-foundation = "0.3.2"
+objc2-quartz-core = "0.3.2"
+objc2-app-kit = { version = "0.3.2", features = ["objc2-quartz-core", "objc2-core-foundation", "block2"] }
+objc2-web-kit = { version = "0.3.2", features = ["block2", "objc2-app-kit"] }
+objc2-core-graphics = "0.3.2"

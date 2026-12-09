@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds Pixel.app (arm64, release) with SwiftPM and the Command Line Tools —
+# Builds Pixel.app (arm64, release) with Cargo (Rust, gpui) and the Command Line Tools —
 # full Xcode is not required. Output: build/Pixel.app
 #
 #   scripts/build-app.sh            # release build + bundle + ad-hoc signature
 #   scripts/build-app.sh --open     # ... and launch it
+#   PIXEL_VERSION=0.2.0 scripts/build-app.sh   # release version number
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -12,9 +13,12 @@ if [ ! -f ThirdParty/chiaki/lib/libchiaki.a ]; then
   echo "note: Remote Play backend not built (scripts/build-chiaki.sh). Building without it." >&2
 fi
 
-swift build -c release --arch arm64 --product PixelMac
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/PixelMac"
-VERSION="$(cat VERSION 2>/dev/null || echo 0.1.0)"
+(cd rust && cargo build --release -p pixel-app)
+BIN="rust/target/release/Pixel"
+# Release builds (CI) pass PIXEL_VERSION=X.Y.Z. Local builds are "<VERSION>-dev":
+# the updater treats them as older than any release of that line and never
+# checks on its own.
+VERSION="${PIXEL_VERSION:-$(cat VERSION 2>/dev/null || echo 0.0)-dev}"
 
 APP="build/Pixel.app"
 rm -rf "$APP"

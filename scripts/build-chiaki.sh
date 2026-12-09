@@ -68,8 +68,14 @@ git checkout -q "$PIN"
 git submodule update --init --depth 1 third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
 
 echo "==> Configure chiaki-ng @ $PIN"
-cmake -S . -B "$WORK/build" "${COMMON[@]}" \
+# chiaki's lib/CMakeLists.txt calls pkg_search_module(LIBEVENT) whenever a
+# pkg-config is on PATH, and that call fails to configure with CMake 3.31.
+# Hide pkg-config (Homebrew's pkgconf on GitHub runners) so libevent is found
+# through CMAKE_PREFIX_PATH, as on a machine without pkg-config.
+NO_PKGCONFIG_PATH="$(printf '%s' "$PATH" | tr ':' '\n' | while read -r d; do [ -x "$d/pkg-config" ] || printf '%s\n' "$d"; done | paste -sd: -)"
+PATH="$NO_PKGCONFIG_PATH" cmake -S . -B "$WORK/build" "${COMMON[@]}" \
   -DCMAKE_PREFIX_PATH="$DEPS" \
+  -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/usr/local" \
   -DPYTHON_EXECUTABLE="$WORK/venv/bin/python" \
   -DCHIAKI_ENABLE_TESTS=OFF -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_GUI=OFF \
   -DCHIAKI_ENABLE_BOREALIS=OFF -DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF \

@@ -1,0 +1,10 @@
+[package]
+name = "pixel-core"
+description = "Pixel data contracts, content cadence, presentation planner, synthetic scene (pure Rust)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }

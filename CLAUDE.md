@@ -8,6 +8,10 @@ Pixel for macOS: native Apple Silicon port of [Veyra](https://github.com/Likely7
 
 The app is being rewritten in Rust under `rust/` (Cargo workspace, UI in gpui). `scripts/build-app.sh` builds `build/Pixel.app` from it (`cargo build --release -p pixel-app`); the Swift sources below are kept for reference until cutover. Same constraints apply: CLT only (gpui feature `runtime_shaders`, Metal shaders compiled at runtime), never link x86_64 Homebrew, same Keychain services, bundle ID and UserDefaults keys as the Swift app. See `rust/README.md` for the crate map and app notes (test switches `PIXEL_NO_KEYCHAIN`, `PIXEL_PANE`, `PIXEL_DEBUG_VIEWS`).
 
+## Releases and updates
+
+Every push to `main` (merged PR) runs `.github/workflows/release.yml` on a GitHub macOS runner: builds chiaki-ng (cached), `PIXEL_VERSION=X.Y.Z scripts/build-app.sh`, `scripts/make-dmg.sh` (Pixel.app + /Applications link), then publishes Release `vX.Y.Z` "Pixel X.Y.Z" with the DMG. `X.Y` = `VERSION` file, `Z` = last `vX.Y.*` tag + 1. PRs build the DMG as an artifact only. Local builds are `<VERSION>-dev` and never auto-check for updates. In-app updater: `rust/crates/pixel-app/src/update.rs` (GitHub `releases/latest` API → download DMG → `hdiutil attach` → stage → detached `swap.sh` waits for exit, swaps the bundle, relaunches).
+
 ## Toolchain constraints (important)
 
 The project builds with the **Command Line Tools only**; full Xcode is not required and may not be installed. This drives several non-obvious choices — keep them:

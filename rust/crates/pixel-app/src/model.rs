@@ -27,6 +27,7 @@ use crate::input::TextInput;
 use crate::keyinput::KeyboardInput;
 use crate::native;
 use crate::palette::ArtPalette;
+use crate::update::{self, UpdateState};
 use crate::video::VideoHost;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -214,6 +215,7 @@ pub struct AppModel {
     msgs_rx: Receiver<Msg>,
     pub sign_in_status: Option<String>,
     pub sign_in_working: bool,
+    pub update: UpdateState,
 }
 
 /// PIXEL_NO_KEYCHAIN=1 skips Keychain reads at launch (test runs of fresh builds,
@@ -318,6 +320,7 @@ impl AppModel {
             msgs_rx: rx,
             sign_in_status: None,
             sign_in_working: false,
+            update: UpdateState::default(),
         };
         // PIXEL_PANE=<title> opens that pane (test runs).
         if let Ok(p) = std::env::var("PIXEL_PANE") {
@@ -345,6 +348,19 @@ impl AppModel {
     // ---- loops
 
     fn start_loops(&self, cx: &mut Context<Self>) {
+        // Updates: shortly after launch, then every 6 h (release builds only).
+        if !update::is_dev_build() {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(Duration::from_secs(5)).await;
+                loop {
+                    if this.update(cx, |m, cx| m.check_for_updates(false, cx)).is_err() {
+                        return;
+                    }
+                    cx.background_executor().timer(Duration::from_secs(6 * 3600)).await;
+                }
+            })
+            .detach();
+        }
         // Metrics every 250 ms (the engine publishes at that rate), messages,
         // image arrivals, output window sizing.
         cx.spawn(async move |this, cx| {
@@ -769,6 +785,56 @@ impl AppModel {
         self.source_kind = k;
         self.refresh_endpoints(cx);
         cx.notify();
+    }
+
+    /// Asks GitHub for a newer release. `manual`: also report "up to date" and
+    /// errors (automatic checks stay quiet on failure).
+    pub fn check_for_updates(&mut self, manual: bool, cx: &mut Context<Self>) {
+        if matches!(self.update, UpdateState::Checking | UpdateState::Installing(_)) {
+            return;
+        }
+        if manual {
+            self.update = UpdateState::Checking;
+        }
+        let task = cx.background_executor().spawn(async move { update::check() });
+        cx.spawn(async move |this, cx| {
+            let r = task.await;
+            let _ = this.update(cx, |m, cx| {
+                if matches!(m.update, UpdateState::Installing(_)) {
+                    return;
+                }
+                m.update = match r {
+                    Ok(Some(rel)) => UpdateState::Available(rel),
+                    Ok(None) if manual => UpdateState::UpToDate,
+                    Err(e) if manual => UpdateState::Failed(e),
+                    _ => std::mem::take(&mut m.update).idle_unless_available(),
+                };
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Downloads the available release, then quits so the swap script can
+    /// replace the bundle and relaunch it.
+    pub fn install_update(&mut self, cx: &mut Context<Self>) {
+        let UpdateState::Available(rel) = self.update.clone() else { return };
+        if self.is_running {
+            self.stop(cx);
+        }
+        self.update = UpdateState::Installing(rel.version.clone());
+        let task = cx.background_executor().spawn(async move { update::prepare(&rel) });
+        cx.spawn(async move |this, cx| {
+            let r = task.await.and_then(|script| update::launch(&script));
+            let _ = this.update(cx, |m, cx| match r {
+                Ok(()) => cx.quit(),
+                Err(e) => {
+                    m.update = UpdateState::Failed(e);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     /// The open panel is modal (nested event loop): run it from a task, not

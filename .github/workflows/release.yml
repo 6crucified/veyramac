@@ -1,0 +1,92 @@
+# Builds Pixel.app and its drag-to-install DMG.
+#
+# - Pull requests: build and attach the DMG as a workflow artifact (a check
+#   that the release will build).
+# - Every push to main (a merged pull request): publish a GitHub Release
+#   "Pixel X.Y.Z" tagged vX.Y.Z with Pixel-X.Y.Z.dmg. X.Y comes from the
+#   VERSION file; Z counts up from the last vX.Y.* tag (first one is .0).
+#   Bump VERSION (e.g. 0.2 -> 0.3) to start a new line.
+#
+# The in-app updater (rust/crates/pixel-app/src/update.rs) reads the latest
+# release from the GitHub API and installs its DMG.
+name: Release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        id: version
+        run: |
+          LINE="$(tr -d '[:space:]' < VERSION)"
+          LAST="$(git tag -l "v$LINE.*" | sort -V | tail -1)"
+          if [ -z "$LAST" ]; then N=0; else N=$(( ${LAST##*.} + 1 )); fi
+          VER="$LINE.$N"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then VER="$VER-pr${{ github.event.number }}"; fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "Version: $VER"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Cache chiaki-ng (Remote Play backend)
+        id: chiaki
+        uses: actions/cache@v4
+        with:
+          path: ThirdParty/chiaki
+          key: chiaki-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-chiaki.sh') }}
+
+      - name: Build chiaki-ng
+        if: steps.chiaki.outputs.cache-hit != 'true'
+        run: scripts/build-chiaki.sh
+
+      - name: Build Pixel.app
+        env:
+          PIXEL_VERSION: ${{ steps.version.outputs.version }}
+        run: scripts/build-app.sh
+
+      - name: Build DMG
+        run: scripts/make-dmg.sh "build/Pixel-${{ steps.version.outputs.version }}.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pixel-${{ steps.version.outputs.version }}
+          path: build/Pixel-${{ steps.version.outputs.version }}.dmg
+
+      - name: Publish release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.version.outputs.version }}
+        run: |
+          cat > notes.md <<NOTES
+          **Install:** open \`Pixel-$VER.dmg\` and drag Pixel to Applications. Already installed? Pixel offers the update itself (Settings → Updates).
+
+          First launch: Pixel isn't notarized, so macOS blocks it once. Open System Settings → Privacy & Security and click **Open Anyway**.
+
+          NOTES
+          gh release create "v$VER" "build/Pixel-$VER.dmg" \
+            --target "$GITHUB_SHA" \
+            --title "Pixel $VER" \
+            --notes-file notes.md \
+            --generate-notes

@@ -15,6 +15,7 @@ use pixel_input::remoteplay::{Resolution, backend_available, backend_version};
 use crate::dashboard::generator_label;
 use crate::model::{AppModel, PerfPhase, SignInKind};
 use crate::native;
+use crate::update::{self, UpdateState};
 use crate::theme::*;
 use crate::views::{Cx, act, act_v, dropdown};
 
@@ -263,7 +264,35 @@ pub fn settings(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
         )
         .into_any_element(),
     );
+    content.push(section("Updates", None, vec![update_row(m, cx)]).into_any_element());
     page("settings", "Settings", None, 820., content)
+}
+
+fn update_row(m: &AppModel, cx: &mut Cx) -> AnyElement {
+    let current = update::current_version();
+    let (note, control): (String, AnyElement) = match &m.update {
+        UpdateState::Available(r) => (
+            format!("Pixel {} is out (you have {current}).", r.version),
+            button("upd-install", format!("Update to {}", r.version), Kind::Primary, true, true, act(cx, |m, _, cx| m.install_update(cx))).into_any_element(),
+        ),
+        UpdateState::Installing(v) => (format!("Downloading Pixel {v}… Pixel restarts when it's done."), div().into_any_element()),
+        UpdateState::Checking => (format!("Version {current}. Checking GitHub…"), div().into_any_element()),
+        UpdateState::UpToDate => (format!("Version {current}. You're up to date."), check_button(cx)),
+        UpdateState::Failed(e) => (format!("Version {current}. {e}"), check_button(cx)),
+        UpdateState::Idle => (
+            if update::is_dev_build() {
+                format!("Version {current} (development build: no automatic checks).")
+            } else {
+                format!("Version {current}. Checks github.com/{} for new releases.", update::REPO)
+            },
+            check_button(cx),
+        ),
+    };
+    row("Pixel", Some(note), true, control)
+}
+
+fn check_button(cx: &mut Cx) -> AnyElement {
+    button("upd-check", "Check now", Kind::Secondary, true, true, act(cx, |m, _, cx| m.check_for_updates(true, cx))).into_any_element()
 }
 
 // ---- Remote Play

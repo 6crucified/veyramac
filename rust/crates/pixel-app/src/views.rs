@@ -160,6 +160,20 @@ fn sidebar(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
                 .on_click(act(cx, move |m, _, _| m.pane = p))
         })))
         .child(div().flex_1())
+        .when_some(
+            match &m.update {
+                crate::update::UpdateState::Available(r) => Some(r.version.clone()),
+                _ => None,
+            },
+            |d, v| {
+                d.child(
+                    div().px(px(10.)).pb(px(12.)).child(
+                        button("sidebar-update", format!("↓  Update to {v}"), Kind::Primary, true, true, act(cx, |m, _, _| m.pane = Pane::Settings))
+                            .w_full(),
+                    ),
+                )
+            },
+        )
         .child(sidebar_switch("sw-fg", "▤", "Frame generation", m.frame_gen_enabled, act_v(cx, |m, v, cx| m.set_frame_gen_enabled(v, cx))))
         .child(sidebar_switch("sw-up", "✦", "AI upscaling", m.upscaling_enabled, act_v(cx, |m, v, cx| m.set_upscaling_enabled(v, cx))))
         .child(div().h(px(10.)))

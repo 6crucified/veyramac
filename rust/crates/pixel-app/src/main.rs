@@ -14,6 +14,7 @@ mod onboarding;
 mod palette;
 mod panes;
 mod theme;
+mod update;
 mod video;
 mod views;
 mod web;

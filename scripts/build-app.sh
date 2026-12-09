@@ -4,6 +4,7 @@
 #
 #   scripts/build-app.sh            # release build + bundle + ad-hoc signature
 #   scripts/build-app.sh --open     # ... and launch it
+#   PIXEL_VERSION=0.2.0 scripts/build-app.sh   # release version number
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -14,7 +15,10 @@ fi
 
 (cd rust && cargo build --release -p pixel-app)
 BIN="rust/target/release/Pixel"
-VERSION="$(cat VERSION 2>/dev/null || echo 0.1.0)"
+# Release builds (CI) pass PIXEL_VERSION=X.Y.Z. Local builds are "<VERSION>-dev":
+# the updater treats them as older than any release of that line and never
+# checks on its own.
+VERSION="${PIXEL_VERSION:-$(cat VERSION 2>/dev/null || echo 0.0)-dev}"
 
 APP="build/Pixel.app"
 rm -rf "$APP"

@@ -33,6 +33,22 @@ exist on macOS. This port's default generator is a Metal optical-flow
 interpolator (see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)); the AI paths
 use Apple's own models through `VTFrameProcessor`, with no downloaded weights.
 
+## Install
+
+Download `Pixel-X.Y.Z.dmg` from the [latest release](https://github.com/6crucified/veyramac/releases/latest),
+open it and drag Pixel to Applications. Apple Silicon, macOS 14 or later.
+
+Pixel is ad-hoc signed, not notarized: the first launch is blocked once. Open
+System Settings → Privacy & Security and click **Open Anyway**.
+
+Updates: Pixel checks GitHub at launch and every 6 hours. When a new version is
+out, *Update to X.Y.Z* appears in the sidebar and in Settings → Updates; one
+click downloads it, swaps the app and restarts it.
+
+Releases are automatic: every pull request merged into `main` publishes
+`vX.Y.Z` with its DMG ([release workflow](.github/workflows/release.yml)). `X.Y`
+comes from the `VERSION` file, `Z` counts up.
+
 ## Screenshots
 
 | Games | Settings |

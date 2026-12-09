@@ -85,15 +85,25 @@ pub fn bytes(url: &str) -> Option<Arc<Vec<u8>>> {
 
 /// Art filling its box (cropped) or fitted, with a placeholder.
 /// `art` with a fixed size in points (no reliance on the parent's size).
+/// `fit` scales the image down to fit inside, keeping its aspect ratio and
+/// centred (computed here: `ObjectFit::Contain` cropped tall logos).
 pub fn sized(url: Option<&str>, fit: bool, w: f32, h: f32) -> AnyElement {
-    match url.and_then(get) {
-        Some(i) => img(ImageSource::Image(i))
-            .w(px(w))
-            .h(px(h))
-            .object_fit(if fit { ObjectFit::Contain } else { ObjectFit::Cover })
-            .into_any_element(),
-        None => div().w(px(w)).h(px(h)).into_any_element(),
+    let Some(i) = url.and_then(get) else { return div().w(px(w)).h(px(h)).into_any_element() };
+    let dims = url
+        .and_then(bytes)
+        .and_then(|b| image::ImageReader::new(std::io::Cursor::new(b.as_slice())).with_guessed_format().ok()?.into_dimensions().ok());
+    let (iw, ih) = dims.map(|(a, b)| (a.max(1) as f32, b.max(1) as f32)).unwrap_or((w, h));
+    if !fit {
+        return img(ImageSource::Image(i)).w(px(w)).h(px(h)).object_fit(ObjectFit::Cover).into_any_element();
     }
+    let k = (w / iw).min(h / ih);
+    div()
+        .w(px(w))
+        .h(px(h))
+        .flex()
+        .items_center()
+        .child(img(ImageSource::Image(i)).w(px(iw * k)).h(px(ih * k)).object_fit(ObjectFit::Fill))
+        .into_any_element()
 }
 
 pub fn art(url: Option<&str>, fit: bool) -> AnyElement {

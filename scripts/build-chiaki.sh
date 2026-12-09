@@ -44,10 +44,6 @@ CMAKE_BIN="$("$WORK/venv/bin/python" -c 'import cmake; print(cmake.CMAKE_BIN_DIR
 export PATH="$WORK/bin:$CMAKE_BIN:$PATH"
 file "$CMAKE_BIN/cmake" | grep -q arm64 || { echo "need arm64 cmake, got: $(file "$CMAKE_BIN/cmake")" >&2; exit 1; }
 # Never let pkg-config see a foreign-arch (e.g. Rosetta Homebrew) library.
-# chiaki itself is configured without pkg-config (CMAKE_DISABLE_FIND_PACKAGE_PkgConfig):
-# libevent is found through CMAKE_PREFIX_PATH, as on a machine with no pkg-config.
-# With Homebrew's pkgconf present (GitHub runners) CMake 3.31's pkg_search_module
-# fails to configure.
 export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig"
 export PKG_CONFIG_PATH="$DEPS/lib/pkgconfig"
 
@@ -72,9 +68,14 @@ git checkout -q "$PIN"
 git submodule update --init --depth 1 third-party/nanopb third-party/jerasure third-party/gf-complete third-party/curl
 
 echo "==> Configure chiaki-ng @ $PIN"
-cmake -S . -B "$WORK/build" "${COMMON[@]}" \
+# chiaki's lib/CMakeLists.txt calls pkg_search_module(LIBEVENT) whenever a
+# pkg-config is on PATH, and that call fails to configure with CMake 3.31.
+# Hide pkg-config (Homebrew's pkgconf on GitHub runners) so libevent is found
+# through CMAKE_PREFIX_PATH, as on a machine without pkg-config.
+NO_PKGCONFIG_PATH="$(printf '%s' "$PATH" | tr ':' '\n' | while read -r d; do [ -x "$d/pkg-config" ] || printf '%s\n' "$d"; done | paste -sd: -)"
+PATH="$NO_PKGCONFIG_PATH" cmake -S . -B "$WORK/build" "${COMMON[@]}" \
   -DCMAKE_PREFIX_PATH="$DEPS" \
-  -DCMAKE_DISABLE_FIND_PACKAGE_PkgConfig=ON \
+  -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/usr/local" \
   -DPYTHON_EXECUTABLE="$WORK/venv/bin/python" \
   -DCHIAKI_ENABLE_TESTS=OFF -DCHIAKI_ENABLE_CLI=OFF -DCHIAKI_ENABLE_GUI=OFF \
   -DCHIAKI_ENABLE_BOREALIS=OFF -DCHIAKI_ENABLE_STEAM_SHORTCUT=OFF \

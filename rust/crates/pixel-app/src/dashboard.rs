@@ -299,7 +299,15 @@ fn now_playing(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
     let left: AnyElement = match &m.now_playing {
         Some(g) => {
             let art: AnyElement = match g.entry.as_ref().and_then(|e| e.logo_url.clone()) {
-                Some(logo) => div().w(px(160.)).h(px(40.)).child(images::art(Some(&logo), true)).into_any_element(),
+                // Explicit size on the image too: with only `size_full` a tall
+                // logo (GTA VI) drew at its own size over the video.
+                Some(logo) => div()
+                    .flex_shrink_0()
+                    .w(px(160.))
+                    .h(px(40.))
+                    .overflow_hidden()
+                    .child(images::sized(Some(&logo), true, 160., 40.))
+                    .into_any_element(),
                 None => div()
                     .w(px(30.))
                     .h(px(40.))

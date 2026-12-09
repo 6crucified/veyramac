@@ -84,6 +84,18 @@ pub fn bytes(url: &str) -> Option<Arc<Vec<u8>>> {
 }
 
 /// Art filling its box (cropped) or fitted, with a placeholder.
+/// `art` with a fixed size in points (no reliance on the parent's size).
+pub fn sized(url: Option<&str>, fit: bool, w: f32, h: f32) -> AnyElement {
+    match url.and_then(get) {
+        Some(i) => img(ImageSource::Image(i))
+            .w(px(w))
+            .h(px(h))
+            .object_fit(if fit { ObjectFit::Contain } else { ObjectFit::Cover })
+            .into_any_element(),
+        None => div().w(px(w)).h(px(h)).into_any_element(),
+    }
+}
+
 pub fn art(url: Option<&str>, fit: bool) -> AnyElement {
     match url.and_then(get) {
         Some(i) => img(ImageSource::Image(i))

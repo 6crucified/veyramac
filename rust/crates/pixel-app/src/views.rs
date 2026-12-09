@@ -40,8 +40,10 @@ pub fn act_v<T: 'static>(cx: &Cx, f: impl Fn(&mut AppModel, T, &mut Context<AppM
 
 pub fn root(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
     m.video.begin_frame(window);
+    // A sheet or alert covers the video: clicks are for it, not the game.
+    let overlay = m.alert.is_some() || m.login_pin_request.is_some() || m.show_game_picker || m.show_psn_link || m.show_onboarding;
     crate::keyinput::VIDEO_RECT.with(|r| {
-        r.set(m.video.output_rect().map(|b| (f64::from(b.origin.x), f64::from(b.origin.y), f64::from(b.size.width), f64::from(b.size.height))))
+        r.set(m.video.output_rect().filter(|_| !overlay).map(|b| (f64::from(b.origin.x), f64::from(b.origin.y), f64::from(b.size.width), f64::from(b.size.height))))
     });
     let pane = match &m.startup_error {
         Some(err) => div()
@@ -96,6 +98,14 @@ pub fn root(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> impl IntoElem
         .when(m.show_onboarding, |d| d.child(onboarding::view(m, cx)))
 }
 
+/// The window's title bar is transparent and gpui draws over it, so the
+/// title-bar double-click (zoom or minimize, per System Settings) is ours.
+fn titlebar_double_click(e: &ClickEvent, w: &mut Window, _: &mut App) {
+    if e.click_count() == 2 {
+        w.titlebar_double_click();
+    }
+}
+
 // ---- sidebar
 
 fn sidebar(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
@@ -114,6 +124,8 @@ fn sidebar(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
         .bg(rail())
         .child(
             div()
+                .id("sidebar-header")
+                .on_click(titlebar_double_click)
                 .flex()
                 .items_center()
                 .gap(px(8.))
@@ -198,6 +210,8 @@ fn top_bar(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
     let placeholder = if m.source_kind == SourceKind::File { "Open a video…" } else { "No inputs found" };
     let perf_running = matches!(m.perf, crate::model::PerfPhase::Running(_));
     div()
+        .id("top-bar")
+        .on_click(titlebar_double_click)
         .flex()
         .items_center()
         .gap(px(10.))

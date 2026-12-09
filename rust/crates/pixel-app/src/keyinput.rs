@@ -223,8 +223,14 @@ impl KeyboardInput {
     // ---- events
 
     fn observe_physical(&mut self, e: &NSEvent) {
+        let t = e.r#type();
+        // keyCode raises an Objective-C exception on mouse events; AppKit
+        // catches it and drops the event (no clicks, no window resizing).
+        if !matches!(t, NSEventType::KeyDown | NSEventType::KeyUp | NSEventType::FlagsChanged) {
+            return;
+        }
         let code = e.keyCode();
-        match e.r#type() {
+        match t {
             NSEventType::KeyDown if !e.isARepeat() => {
                 self.physical.insert(code);
             }

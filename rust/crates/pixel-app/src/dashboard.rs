@@ -502,6 +502,7 @@ fn dualsense(live: Option<PadSnapshot>, interactive: bool, cx: &mut Cx) -> impl 
     let press = |id: &str, b: PadButton, el: Div, cx: &Cx| {
         let e = cx.entity().downgrade();
         let e2 = e.clone();
+        let e3 = e.clone();
         el.id(SharedString::from(id.to_string()))
             .when(interactive, |d| d.cursor_pointer())
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
@@ -511,6 +512,11 @@ fn dualsense(live: Option<PadSnapshot>, interactive: bool, cx: &mut Cx) -> impl 
             })
             .on_mouse_up(MouseButton::Left, move |_, _, cx| {
                 let _ = e2.update(cx, |m, _| m.engine.as_ref().map(|en| en.remote_play.set_virtual(b, false)));
+            })
+            // Released after sliding off the button: on_mouse_up never fires
+            // there, and the button stayed held (L2 braking on its own).
+            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
+                let _ = e3.update(cx, |m, _| m.engine.as_ref().map(|en| en.remote_play.set_virtual(b, false)));
             })
     };
     let lit = |on: bool, base: Rgba| if on { accent() } else { base };

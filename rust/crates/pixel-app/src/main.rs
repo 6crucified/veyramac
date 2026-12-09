@@ -170,7 +170,17 @@ fn main() {
         let window = cx
             .open_window(options, |window, cx| {
                 video::prepare_window(window);
-                cx.new(AppModel::new)
+                cx.new(|cx| {
+                    // Keys released while another app has focus never send key-up
+                    // here; let go of everything when the window stops being active.
+                    cx.observe_window_activation(window, |m: &mut AppModel, window, _| {
+                        if !window.is_window_active() {
+                            m.keyboard.borrow_mut().release_all();
+                        }
+                    })
+                    .detach();
+                    AppModel::new(cx)
+                })
             })
             .expect("open window");
         let model = window.update(cx, |_, _, cx| cx.entity()).expect("model");

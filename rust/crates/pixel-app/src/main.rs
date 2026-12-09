@@ -201,7 +201,7 @@ fn main() {
         model_action!(SetupAssistant, |m, _cx| m.show_onboarding = true);
         model_action!(OpenVideoFile, |m, cx| {
             m.pane = model::Pane::Dashboard;
-            m.open_file(cx)
+            m.open_file(false, cx)
         });
         model_action!(StartStop, |m, cx| m.toggle_running(cx));
         model_action!(PsButton, |m, _cx| m.press_ps(false));

@@ -771,11 +771,22 @@ impl AppModel {
         cx.notify();
     }
 
-    pub fn open_file(&mut self, cx: &mut Context<Self>) {
-        if let Some(path) = native::open_video_panel() {
-            self.select_file(&path);
-            cx.notify();
-        }
+    /// The open panel is modal (nested event loop): run it from a task, not
+    /// inside the gpui update that called this (see `views::menu_then`).
+    /// `play`: start playing the chosen file.
+    pub fn open_file(&mut self, play: bool, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            if let Some(path) = native::open_video_panel() {
+                let _ = this.update(cx, |m, cx| {
+                    m.select_file(&path);
+                    if play {
+                        m.start(cx);
+                    }
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 
     /// Makes `path` the selected input (file picker, drag and drop).

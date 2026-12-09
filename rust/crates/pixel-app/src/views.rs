@@ -227,7 +227,7 @@ fn top_bar(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
         ))
         .child(select_endpoint(current, placeholder, names, ids, !running, cx))
         .when(m.source_kind == SourceKind::File, |d| {
-            d.child(button("open-file", "📁", Kind::Ghost, true, !running, act(cx, |m, _, cx| m.open_file(cx))))
+            d.child(button("open-file", "📁", Kind::Ghost, true, !running, act(cx, |m, _, cx| m.open_file(false, cx))))
         })
         .child(button("refresh", "↻", Kind::Ghost, true, !running, act(cx, |m, _, cx| m.refresh_endpoints(cx))))
         .child(div().flex_1())
@@ -271,15 +271,28 @@ fn select_endpoint(current: Option<String>, placeholder: &str, names: Vec<String
         .when(!enabled, |d| d.opacity(0.5))
         .when(enabled, |d| {
             d.cursor_pointer().hover(|s| s.bg(surface_hi2())).on_click(move |_, _, cx| {
-                if let Some(i) = native::pop_menu(&names, sel, &[]) {
+                let (e, ids) = (e.clone(), ids.clone());
+                menu_then(cx, names.clone(), sel, vec![], move |i, cx| {
                     let id = ids[i].clone();
                     let _ = e.update(cx, |m, cx| {
                         m.selected_endpoint_id = Some(id);
                         cx.notify();
                     });
-                }
+                });
             })
         })
+}
+
+/// Native menus (and modal panels) run a nested event loop. Started inside a
+/// gpui handler, gpui is still borrowed and the first gpui task that wakes in
+/// that loop aborts the app (already borrowed). Open them from a task instead.
+pub fn menu_then(cx: &mut App, options: Vec<String>, sel: Option<usize>, disabled: Vec<usize>, then: impl FnOnce(usize, &mut App) + 'static) {
+    cx.spawn(async move |cx| {
+        if let Some(i) = native::pop_menu(&options, sel, &disabled) {
+            let _ = cx.update(|cx| then(i, cx));
+        }
+    })
+    .detach();
 }
 
 /// Generic native drop-down bound to the model.
@@ -312,13 +325,13 @@ pub fn dropdown(
         .cursor_pointer()
         .hover(|s| s.bg(surface_hi2()))
         .on_click(move |_, _, cx| {
-            if let Some(i) = native::pop_menu(&options, sel, &disabled) {
-                let pick = pick.clone();
+            let (e, pick) = (e.clone(), pick.clone());
+            menu_then(cx, options.clone(), sel, disabled.clone(), move |i, cx| {
                 let _ = e.update(cx, move |m, cx| {
                     pick(m, i, cx);
                     cx.notify();
                 });
-            }
+            });
         })
 }
 

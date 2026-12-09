@@ -7,7 +7,6 @@ use gpui::*;
 use pixel_core::SourceKind;
 use pixel_engine::present::ViewMode;
 use pixel_engine::settings::{EngineMetrics, FrameGenerator};
-use pixel_input::file::TEST_PATTERN_ID;
 use pixel_input::gamepad::{PadButton, PadMotion, PadSnapshot};
 use pixel_input::keyboard::InputKey;
 use pixel_input::network::Link;
@@ -186,13 +185,7 @@ fn empty_player(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
                     false,
                     true,
                     act(cx, |m, _, cx| {
-                        m.open_file(cx);
-                        if m.source_kind == SourceKind::File
-                            && m.selected_endpoint().is_some()
-                            && m.selected_endpoint_id.as_deref() != Some(TEST_PATTERN_ID)
-                        {
-                            m.start(cx);
-                        }
+                        m.open_file(true, cx);
                     }),
                 ))
                 .child(match paired {

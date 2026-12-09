@@ -5,7 +5,6 @@
 use gpui::prelude::FluentBuilder;
 use gpui::*;
 use pixel_core::SourceKind;
-use pixel_input::file::TEST_PATTERN_ID;
 use pixel_input::network::Link;
 use pixel_input::remoteplay::backend_available;
 
@@ -92,10 +91,7 @@ fn welcome(cx: &mut Cx) -> impl IntoElement {
         .child(choice("ob-file", "▤", "A video file", "Play a 30 fps recording at 60 fps. No console needed.", act(cx, |m, _, cx| {
             m.finish_onboarding();
             m.pane = Pane::Dashboard;
-            m.open_file(cx);
-            if m.selected_endpoint_id.as_deref() != Some(TEST_PATTERN_ID) && m.selected_endpoint().is_some_and(|e| e.kind == SourceKind::File) {
-                m.start(cx);
-            }
+            m.open_file(true, cx);
         })))
         .child(choice("ob-demo", "✦", "Just show me a demo", "Run a built-in moving scene to see frame generation work.", act(cx, |m, _, cx| {
             m.finish_onboarding();

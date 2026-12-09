@@ -87,6 +87,9 @@ pub struct EngineSettings {
     pub remote_play: RemotePlaySettings,
     pub upscaling: UpscalingMode,
     pub generator: FrameGenerator,
+    /// Left half shows the last real picture (source rate), right half the
+    /// generated output. For judging frame generation side by side.
+    pub split_compare: bool,
 }
 
 impl Default for EngineSettings {
@@ -106,6 +109,7 @@ impl Default for EngineSettings {
             remote_play: RemotePlaySettings::default(),
             upscaling: UpscalingMode::Ai,
             generator: FrameGenerator::OpticalFlow,
+            split_compare: false,
         }
     }
 }

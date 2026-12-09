@@ -58,3 +58,7 @@ cargo test
 - Test switches: `PIXEL_NO_KEYCHAIN=1` (skip Keychain reads, avoids the access prompt each
   rebuild), `PIXEL_PANE=<pane title>` (open a pane), `PIXEL_DEBUG_VIEWS=1` (log video view
   frames), plus `PIXEL_AUTOSTART=pattern|remoteplay` as before.
+- Split compare (Settings → Frame generation, `EngineSettings::split_compare`): on generated
+  refreshes the left half of the output is overwritten with the last real picture, so the left
+  half plays at the source rate and the right half with frame generation. One blit per
+  generated refresh (`pixel_gpu::readback::encode_split_compare`); real refreshes are untouched.

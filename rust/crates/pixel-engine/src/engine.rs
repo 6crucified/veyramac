@@ -1125,49 +1125,61 @@ impl Engine {
                     inner.presented.lock().unwrap().tick(tick);
                     inner.generated.lock().unwrap().tick(tick);
                 };
-                if settings.generator == FrameGenerator::AppleAi {
-                    if let Some(g) = p.ai_gen.clone() {
-                        if g.encode_result(cb, a, phase, &out, settings.mark_generated_frames).unwrap_or(false) {
-                            inner.ai_counters.lock().unwrap().0 += 1;
-                            ticked(inner);
-                            return Some(out);
-                        }
-                    }
-                }
-                if settings.generator == FrameGenerator::MetalFx && (phase - 0.5).abs() < 0.05 {
-                    let (w, h) = (interp.geometry.width, interp.geometry.height);
-                    if Self::ensure_metalfx(inner, &mut p, w, h) {
-                        let r = p.mfx.as_mut().unwrap().encode_midpoint(cb, &fa.slot, &fb.slot, fb.time - fa.time);
-                        match r {
-                            Ok((tex, true)) => {
-                                inner.mfx_state.lock().unwrap().0 += 1;
-                                let i3 = inner.clone();
-                                on_completed(cb, move |cb| {
-                                    i3.synth_gpu.lock().unwrap().add((cb.GPUEndTime() - cb.GPUStartTime()) * 1000.0);
-                                });
+                let shown = 'synth: {
+                    if settings.generator == FrameGenerator::AppleAi {
+                        if let Some(g) = p.ai_gen.clone() {
+                            if g.encode_result(cb, a, phase, &out, settings.mark_generated_frames).unwrap_or(false) {
+                                inner.ai_counters.lock().unwrap().0 += 1;
                                 ticked(inner);
-                                return Some(tex);
-                            }
-                            Ok((_, false)) => {} // still building history: show optical flow this time
-                            Err(e) => {
-                                inner.note_error(format!("MetalFX frame interpolation failed ({e}); using optical flow"));
-                                p.mfx_failed = Some((w, h));
-                                p.mfx = None;
-                                inner.mfx_state.lock().unwrap().1 = "MetalFX failed; using optical flow".into();
+                                break 'synth Some(out.clone());
                             }
                         }
                     }
+                    if settings.generator == FrameGenerator::MetalFx && (phase - 0.5).abs() < 0.05 {
+                        let (w, h) = (interp.geometry.width, interp.geometry.height);
+                        if Self::ensure_metalfx(inner, &mut p, w, h) {
+                            let r = p.mfx.as_mut().unwrap().encode_midpoint(cb, &fa.slot, &fb.slot, fb.time - fa.time);
+                            match r {
+                                Ok((tex, true)) => {
+                                    inner.mfx_state.lock().unwrap().0 += 1;
+                                    let i3 = inner.clone();
+                                    on_completed(cb, move |cb| {
+                                        i3.synth_gpu.lock().unwrap().add((cb.GPUEndTime() - cb.GPUStartTime()) * 1000.0);
+                                    });
+                                    ticked(inner);
+                                    break 'synth Some(tex);
+                                }
+                                Ok((_, false)) => {} // still building history: show optical flow this time
+                                Err(e) => {
+                                    inner.note_error(format!("MetalFX frame interpolation failed ({e}); using optical flow"));
+                                    p.mfx_failed = Some((w, h));
+                                    p.mfx = None;
+                                    inner.mfx_state.lock().unwrap().1 = "MetalFX failed; using optical flow".into();
+                                }
+                            }
+                        }
+                    }
+                    if let Err(e) = interp.encode_synthesis(cb, &fa.slot, &fb.slot, phase, &out) {
+                        inner.note_error(format!("Synthesis: {e}"));
+                        return Some(fa.slot.rgba.clone());
+                    }
+                    let i3 = inner.clone();
+                    on_completed(cb, move |cb| {
+                        i3.synth_gpu.lock().unwrap().add((cb.GPUEndTime() - cb.GPUStartTime()) * 1000.0);
+                    });
+                    ticked(inner);
+                    Some(out.clone())
+                };
+                if settings.split_compare {
+                    if let Some(t) = &shown {
+                        if let Err(e) = pixel_gpu::readback::encode_split_compare(cb, &fa.slot.rgba, t, &out) {
+                            inner.note_error(format!("Split compare: {e}"));
+                            return shown;
+                        }
+                        return Some(out);
+                    }
                 }
-                if let Err(e) = interp.encode_synthesis(cb, &fa.slot, &fb.slot, phase, &out) {
-                    inner.note_error(format!("Synthesis: {e}"));
-                    return Some(fa.slot.rgba.clone());
-                }
-                let i3 = inner.clone();
-                on_completed(cb, move |cb| {
-                    i3.synth_gpu.lock().unwrap().add((cb.GPUEndTime() - cb.GPUStartTime()) * 1000.0);
-                });
-                ticked(inner);
-                Some(out)
+                shown
             }
         }
     }

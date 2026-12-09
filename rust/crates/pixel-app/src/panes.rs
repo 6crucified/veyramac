@@ -196,6 +196,14 @@ pub fn settings(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
         true,
         act_v(cx, |m, v, cx| m.set_settings(|s| s.mark_generated_frames = v, cx)),
     ));
+    gen_rows.push(toggle_row(
+        "compare",
+        "Split compare",
+        Some("Left half: source picture as sent. Right half: with frame generation."),
+        s.split_compare,
+        true,
+        act_v(cx, |m, v, cx| m.set_settings(|s| s.split_compare = v, cx)),
+    ));
     content.push(section("Frame generation", None, gen_rows).into_any_element());
 
     let screens = native::screen_names();

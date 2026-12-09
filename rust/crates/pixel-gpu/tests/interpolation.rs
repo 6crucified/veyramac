@@ -179,3 +179,41 @@ fn nv12_ingest_matches_bgra() {
     // 4:2:0 chroma on saturated synthetic edges bounds this (~30 dB); a wrong matrix gives ~20 dB.
     assert!(p > 27.0, "NV12 vs BGRA PSNR {p}");
 }
+
+#[test]
+fn split_compare_halves() {
+    use objc2_metal::{MTLCommandBuffer, MTLCommandQueue};
+    let _g = SERIAL.lock().unwrap();
+    let c = ctx();
+    let s = scene((16, -6), (-24, 10), 160);
+    let (pa, pb) = (render_scene(&s, 0.0).unwrap(), render_scene(&s, 1.0).unwrap());
+    let interp = FrameInterpolator::new(c.clone(), W, H, QualityMode::Balanced, 3).unwrap();
+    let a = interp.ingest_sync(&pa, 0, 1).unwrap();
+    let b = interp.ingest_sync(&pb, 1, 2).unwrap();
+    interp.motion_sync(&a, &b, None).unwrap();
+    let out = interp.make_output_texture("out").unwrap();
+    interp.synthesize_sync(&a, &b, 0.5, &out).unwrap();
+    let (ra, rb, rgen) = (c.readback_bgra(&a.rgba).unwrap(), c.readback_bgra(&b.rgba).unwrap(), c.readback_bgra(&out).unwrap());
+    let run = |shown: &Texture, target: &Texture| {
+        let cb = c.processing_queue.commandBuffer().unwrap();
+        readback::encode_split_compare(&cb, &a.rgba, shown, target).unwrap();
+        cb.commit();
+        cb.waitUntilCompleted();
+        c.readback_bgra(target).unwrap()
+    };
+    // `halves(img, left, right)`: left half from `left`, right half from `right`.
+    let halves = |img: &[u8], left: &[u8], right: &[u8]| {
+        for y in 0..H {
+            for x in 0..W {
+                let i = (y * W + x) * 4;
+                let want = if x < W / 2 { left } else { right };
+                assert_eq!(&img[i..i + 4], &want[i..i + 4], "pixel ({x}, {y})");
+            }
+        }
+    };
+    // Generated in place (optical flow, Apple AI).
+    halves(&run(&out, &out), &ra, &rgen);
+    // Generated elsewhere (MetalFX): copied into the output first.
+    let other = interp.make_output_texture("other").unwrap();
+    halves(&run(&b.rgba, &other), &ra, &rb);
+}

@@ -54,6 +54,7 @@ actions!(
         CloseOutputWindow,
         Minimize,
         Zoom,
+        Dismiss,
     ]
 );
 
@@ -130,6 +131,7 @@ fn main() {
             KeyBinding::new("alt-shift-cmd-p", PsButtonHold, None),
             KeyBinding::new("shift-cmd-t", TestPattern, None),
             KeyBinding::new("ctrl-cmd-f", OutputOnDisplay, None),
+            KeyBinding::new("escape", Dismiss, None),
         ]);
         cx.set_menus(vec![
             Menu {
@@ -223,6 +225,7 @@ fn main() {
             m.start_test_pattern(cx)
         });
         model_action!(OutputOnDisplay, |m, cx| m.open_output_window(cx));
+        model_action!(Dismiss, |m, _cx| views::dismiss_top(m));
         model_action!(CloseOutputWindow, |m, cx| m.close_output_window(cx));
         let w = window;
         cx.on_action(move |_: &Minimize, app| {

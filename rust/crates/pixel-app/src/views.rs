@@ -130,26 +130,39 @@ fn sidebar(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
                 .items_center()
                 .gap(px(8.))
                 .px(px(18.))
-                .pt(px(52.)) // clears the window buttons
-                .pb(px(26.))
-                .child(div().size(px(14.)).rounded(px(4.)).bg(accent()))
-                .child(div().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).child("pixel")),
+                .pt(px(50.)) // clears the window buttons
+                .pb(px(22.))
+                .child(
+                    div()
+                        .size(px(22.))
+                        .rounded(px(6.))
+                        .bg(accent())
+                        .shadow_sm()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(div().size(px(8.)).rounded(px(2.)).bg(on_accent())),
+                )
+                .child(div().text_size(px(17.)).font_weight(FontWeight::BOLD).child("Pixel")),
         )
         .child(div().flex().flex_col().gap(px(2.)).px(px(10.)).children(Pane::ALL.iter().map(|p| {
             let on = m.pane == *p;
             let p = *p;
             div()
                 .id(SharedString::from(format!("nav-{}", p.title())))
+                .relative()
                 .flex()
                 .items_center()
                 .gap(px(11.))
                 .px(px(10.))
-                .py(px(8.))
+                .h(px(34.))
                 .rounded(px(RADIUS_SMALL))
-                .when(on, |d| d.bg(surface_hi()))
-                .hover(|s| s.bg(surface_bg()))
+                .when(on, |d| {
+                    d.bg(surface_hi()).child(div().absolute().left(px(-10.)).top(px(9.)).w(px(3.)).h(px(16.)).rounded_full().bg(accent()))
+                })
+                .when(!on, |d| d.hover(|s| s.bg(surface_bg())))
                 .cursor_pointer()
-                .child(div().w(px(18.)).text_size(px(13.)).text_color(if on { accent() } else { text3() }).child(p.icon()))
+                .child(div().w(px(18.)).flex().justify_center().text_size(px(13.)).text_color(if on { accent() } else { text3() }).child(p.icon()))
                 .child(
                     div()
                         .text_size(px(13.))
@@ -174,22 +187,44 @@ fn sidebar(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
                 )
             },
         )
-        .child(sidebar_switch("sw-fg", "▤", "Frame generation", m.frame_gen_enabled, act_v(cx, |m, v, cx| m.set_frame_gen_enabled(v, cx))))
-        .child(sidebar_switch("sw-up", "✦", "AI upscaling", m.upscaling_enabled, act_v(cx, |m, v, cx| m.set_upscaling_enabled(v, cx))))
-        .child(div().h(px(10.)))
-        .child(sidebar_switch("sw-pv", "▣", "Source preview", m.show_source_preview, act_v(cx, |m, v, cx| m.set_source_preview(v, cx))))
+        .child(
+            div()
+                .mx(px(10.))
+                .mb(px(10.))
+                .py(px(6.))
+                .flex()
+                .flex_col()
+                .rounded(px(RADIUS_SMALL + 2.))
+                .bg(surface_bg())
+                .border_1()
+                .border_color(line())
+                .child(sidebar_switch("sw-fg", "▤", "Frame generation", m.frame_gen_enabled, act_v(cx, |m, v, cx| m.set_frame_gen_enabled(v, cx))))
+                .child(sidebar_switch("sw-up", "✦", "AI upscaling", m.upscaling_enabled, act_v(cx, |m, v, cx| m.set_upscaling_enabled(v, cx))))
+                .child(sidebar_switch("sw-pv", "▣", "Source preview", m.show_source_preview, act_v(cx, |m, v, cx| m.set_source_preview(v, cx)))),
+        )
         .child(
             div()
                 .flex()
                 .flex_col()
-                .gap(px(8.))
-                .p(px(18.))
+                .gap(px(6.))
+                .px(px(20.))
+                .pt(px(6.))
+                .pb(px(18.))
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .gap(px(8.))
-                        .child(div().size(px(7.)).rounded_full().bg(status_color))
+                        .child(
+                            div()
+                                .size(px(12.))
+                                .rounded_full()
+                                .bg(with_alpha(status_color, 0.22))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(div().size(px(6.)).rounded_full().bg(status_color)),
+                        )
                         .child(
                             div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).text_color(text2()).child(if m.is_running {
                                 if m.metrics.interpolating { "Generating" } else { "Running" }
@@ -207,8 +242,8 @@ fn sidebar_switch(id: &'static str, icon: &str, t: &str, on: bool, f: impl Fn(bo
         .flex()
         .items_center()
         .gap(px(8.))
-        .px(px(16.))
-        .pb(px(8.))
+        .px(px(10.))
+        .py(px(5.))
         .child(div().w(px(18.)).text_size(px(13.)).text_color(if on { accent() } else { text3() }).child(icon.to_string()))
         .child(div().flex_1().flex_basis(px(0.)).min_w_0().text_size(px(12.5)).font_weight(FontWeight::MEDIUM).text_color(text2()).truncate().child(t.to_string()))
         .child(switch(id, on, f))
@@ -241,14 +276,19 @@ fn top_bar(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
         ))
         .child(select_endpoint(current, placeholder, names, ids, !running, cx))
         .when(m.source_kind == SourceKind::File, |d| {
-            d.child(button("open-file", "📁", Kind::Ghost, true, !running, act(cx, |m, _, cx| m.open_file(false, cx))))
+            d.child(button("open-file", "Open…", Kind::Ghost, true, !running, act(cx, |m, _, cx| m.open_file(false, cx))))
         })
         .child(button("refresh", "↻", Kind::Ghost, true, !running, act(cx, |m, _, cx| m.refresh_endpoints(cx))))
         .child(div().flex_1())
         .when(running && m.metrics.controls_linked, |d| d.child(button("ps", "PS", Kind::Ghost, true, true, act(cx, |m, _, _| m.press_ps(false)))))
         .child(button(
             "start",
-            div().min_w(px(64.)).flex().justify_center().gap(px(7.)).child(if running { "■  Stop" } else { "▶  Start" }),
+            div().min_w(px(72.)).flex().justify_center().gap(px(7.)).child(match (m.is_busy, running) {
+                (true, true) => "Stopping…",
+                (true, false) => "Starting…",
+                (false, true) => "■  Stop",
+                (false, false) => "▶  Start",
+            }),
             if running { Kind::Secondary } else { Kind::Primary },
             false,
             !m.is_busy && !perf_running,
@@ -352,6 +392,15 @@ pub fn dropdown(
 // ---- overlays
 
 pub fn modal(id: &str, width: f32, content: impl IntoElement) -> impl IntoElement {
+    modal_with(id, width, None::<fn(&MouseDownEvent, &mut Window, &mut App)>, content)
+}
+
+/// Sheet that closes when the user clicks outside it (and on Esc, see `Dismiss`).
+pub fn dismissable(id: &str, width: f32, on_dismiss: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static, content: impl IntoElement) -> impl IntoElement {
+    modal_with(id, width, Some(on_dismiss), content)
+}
+
+fn modal_with(id: &str, width: f32, on_dismiss: Option<impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static>, content: impl IntoElement) -> impl IntoElement {
     div()
         .id(SharedString::from(format!("modal-{id}")))
         .absolute()
@@ -363,21 +412,52 @@ pub fn modal(id: &str, width: f32, content: impl IntoElement) -> impl IntoElemen
         .occlude()
         .child(
             div()
+                .id(SharedString::from(format!("sheet-{id}")))
                 .w(px(width))
                 .max_h(px(720.))
                 .bg(bg())
-                .rounded(px(14.))
+                .rounded(px(16.))
                 .border_1()
-                .border_color(line())
-                .shadow_lg()
+                .border_color(edge())
+                .shadow_2xl()
+                .when_some(on_dismiss, |d, f| d.on_mouse_down_out(f))
                 .child(content),
         )
 }
 
+/// Closes the topmost sheet (Esc, or a click outside it). Onboarding stays: it
+/// has its own buttons and a first launch shouldn't vanish on a stray click.
+pub fn dismiss_top(m: &mut AppModel) -> bool {
+    if m.alert.is_some() {
+        m.alert = None;
+    } else if m.login_pin_request.is_some() {
+        m.answer_login_pin(None);
+    } else if m.show_game_picker {
+        m.show_game_picker = false;
+    } else if m.show_psn_link {
+        m.show_psn_link = false;
+    } else {
+        return false;
+    }
+    true
+}
+
+fn dismiss_handler(cx: &Cx) -> impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static {
+    let e = cx.entity().downgrade();
+    move |_, _, cx| {
+        let _ = e.update(cx, |m, cx| {
+            if dismiss_top(m) {
+                cx.notify();
+            }
+        });
+    }
+}
+
 fn alert(text_: String, cx: &mut Cx) -> impl IntoElement {
-    modal(
+    dismissable(
         "alert",
         420.,
+        dismiss_handler(cx),
         div()
             .flex()
             .flex_col()
@@ -476,9 +556,10 @@ fn game_picker(m: &mut AppModel, cx: &mut Cx) -> impl IntoElement {
     } else {
         Some("Searching as more of the Store loads…".to_string())
     };
-    modal(
+    dismissable(
         "picker",
         460.,
+        dismiss_handler(cx),
         div()
             .flex()
             .flex_col()
@@ -491,7 +572,7 @@ fn game_picker(m: &mut AppModel, cx: &mut Cx) -> impl IntoElement {
                     .items_center()
                     .child(title(18., "What are you playing?"))
                     .child(div().flex_1())
-                    .child(button("picker-close", "Close", Kind::Ghost, true, true, act(cx, |m, _, _| m.show_game_picker = false))),
+                    .child(button("picker-close", "Close  esc", Kind::Ghost, true, true, act(cx, |m, _, _| m.show_game_picker = false))),
             )
             .child(m.forms.picker_search.clone())
             .child(
@@ -512,9 +593,10 @@ fn psn_link_sheet(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
     let f = m.forms.npsso.clone();
     let f2 = f.clone();
     let can = f.read(cx).text.len() >= 20 && !m.sign_in_working;
-    modal(
+    dismissable(
         "psn",
         560.,
+        dismiss_handler(cx),
         div()
             .flex()
             .flex_col()

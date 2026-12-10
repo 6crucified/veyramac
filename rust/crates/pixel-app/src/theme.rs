@@ -8,22 +8,26 @@ use gpui::*;
 // ---- palette
 
 pub fn bg() -> Rgba {
-    rgb(0x0b0b0d)
+    rgb(0x0d0e11)
 }
 pub fn rail() -> Rgba {
-    rgb(0x09090b)
+    rgb(0x08090b)
 }
 pub fn surface_bg() -> Rgba {
-    rgba(0xffffff09)
+    rgba(0xffffff0a)
 }
 pub fn surface_hi() -> Rgba {
-    rgba(0xffffff12)
+    rgba(0xffffff13)
 }
 pub fn surface_hi2() -> Rgba {
-    rgba(0xffffff1d)
+    rgba(0xffffff1f)
 }
 pub fn line() -> Rgba {
-    rgba(0xffffff12)
+    rgba(0xffffff14)
+}
+/// Slightly stronger hairline for the outer edge of cards.
+pub fn edge() -> Rgba {
+    rgba(0xffffff1a)
 }
 pub fn text() -> Rgba {
     rgba(0xffffffeb)
@@ -61,7 +65,7 @@ pub fn with_alpha(c: Rgba, a: f32) -> Rgba {
     Rgba { a, ..c }
 }
 
-pub const RADIUS: f32 = 12.0;
+pub const RADIUS: f32 = 14.0;
 pub const RADIUS_SMALL: f32 = 8.0;
 pub const MONO: &str = "Menlo";
 
@@ -97,7 +101,7 @@ pub fn vline() -> Div {
 // ---- containers
 
 pub fn card() -> Div {
-    div().p(px(18.)).w_full().bg(surface_bg()).rounded(px(RADIUS)).border_1().border_color(line())
+    div().p(px(18.)).w_full().bg(surface_bg()).rounded(px(RADIUS)).border_1().border_color(edge()).shadow_sm()
 }
 
 /// Titled group of rows separated by hairlines.
@@ -107,8 +111,20 @@ pub fn section(title: &str, trailing: Option<AnyElement>, rows: Vec<AnyElement>)
         .flex_col()
         .gap(px(10.))
         .w_full()
-        .child(div().flex().items_center().px(px(4.)).child(caps(title)).child(div().flex_1()).children(trailing))
-        .child(div().flex().flex_col().w_full().bg(surface_bg()).rounded(px(RADIUS)).border_1().border_color(line()).children(rows))
+        .child(div().flex().items_center().min_h(px(22.)).px(px(4.)).child(caps(title)).child(div().flex_1()).children(trailing))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .py(px(2.))
+                .bg(surface_bg())
+                .rounded(px(RADIUS))
+                .border_1()
+                .border_color(edge())
+                .shadow_sm()
+                .children(rows),
+        )
 }
 
 /// One settings line: title (+ optional note) on the left, control on the right.
@@ -127,7 +143,8 @@ pub fn row_tinted(title: impl Into<SharedString>, note: Option<String>, note_col
                 .items_center()
                 .gap(px(16.))
                 .px(px(16.))
-                .py(px(12.))
+                .py(px(11.))
+                .min_h(px(50.))
                 .child(
                     div()
                         .flex()
@@ -169,9 +186,9 @@ pub fn badge(t: impl Into<SharedString>, tint: Rgba, dot: bool) -> Div {
         .px(px(9.))
         .py(px(4.))
         .rounded_full()
-        .bg(black_a(0.55))
+        .bg(black_a(0.6))
         .border_1()
-        .border_color(line())
+        .border_color(edge())
         .text_size(px(11.))
         .font_weight(FontWeight::MEDIUM)
         .font_family(MONO)
@@ -231,7 +248,7 @@ pub fn button(
     on: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
     let (fg, bgc, hover_bg) = match kind {
-        Kind::Primary => (on_accent(), accent(), accent_a(0.88)),
+        Kind::Primary => (on_accent(), accent(), rgb(0x9affca)),
         Kind::Secondary => (text(), surface_hi(), surface_hi2()),
         Kind::Ghost => (text2(), Rgba { r: 0., g: 0., b: 0., a: 0. }, surface_bg()),
         Kind::Danger => (danger(), with_alpha(danger(), 0.1), with_alpha(danger(), 0.18)),
@@ -239,22 +256,25 @@ pub fn button(
     div()
         .id(id)
         .flex()
+        .flex_none()
         .items_center()
         .justify_center()
         .gap(px(7.))
-        .px(px(if compact { 10. } else { 14. }))
-        .py(px(if compact { 5. } else { 8. }))
+        .h(px(if compact { 28. } else { 34. }))
+        .px(px(if compact { 11. } else { 16. }))
         .rounded(px(RADIUS_SMALL))
+        .whitespace_nowrap()
         .text_size(px(if compact { 12. } else { 13. }))
         .font_weight(FontWeight::MEDIUM)
         .text_color(fg)
         .bg(bgc)
-        .when(kind == Kind::Secondary, |d| d.border_1().border_color(line()))
+        .when(kind == Kind::Secondary, |d| d.border_1().border_color(edge()))
+        .when(kind == Kind::Primary, |d| d.shadow_sm())
         .child(content)
         .when(enabled, |d| {
             d.cursor_pointer()
                 .hover(move |s| if kind == Kind::Ghost { s.bg(hover_bg).text_color(text()) } else { s.bg(hover_bg) })
-                .active(|s| s.opacity(0.75))
+                .active(|s| s.opacity(0.7))
                 .on_click(on)
         })
         .when(!enabled, |d| d.opacity(0.35))
@@ -287,11 +307,13 @@ pub fn segmented<T: Clone + PartialEq + 'static>(
                 .px(px(11.))
                 .py(px(5.))
                 .rounded(px(6.))
+                .whitespace_nowrap()
                 .text_size(px(12.))
                 .font_weight(if selected { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
                 .text_color(if selected { text() } else { text2() })
-                .when(selected, |d| d.bg(surface_hi2()))
+                .when(selected, |d| d.bg(surface_hi2()).shadow_sm())
                 .child(l.to_string())
+                .when(enabled && !selected, |d| d.hover(|s| s.bg(surface_bg()).text_color(text())))
                 .when(enabled, |d| d.cursor_pointer().on_click(move |_, w, cx| on(v.clone(), w, cx)))
         }))
 }
@@ -299,15 +321,19 @@ pub fn segmented<T: Clone + PartialEq + 'static>(
 pub fn switch(id: impl Into<ElementId>, on: bool, toggle: impl Fn(bool, &mut Window, &mut App) + 'static) -> Stateful<Div> {
     div()
         .id(id)
-        .w(px(34.))
-        .h(px(20.))
+        .flex_none()
+        .w(px(36.))
+        .h(px(21.))
         .rounded_full()
         .flex()
         .items_center()
         .px(px(3.))
         .bg(if on { accent() } else { surface_hi2() })
+        .border_1()
+        .border_color(if on { accent() } else { edge() })
         .when(on, |d| d.justify_end())
-        .child(div().size(px(14.)).rounded_full().bg(if on { on_accent() } else { text2() }))
+        .child(div().size(px(15.)).rounded_full().bg(if on { on_accent() } else { white_a(0.85) }).shadow_sm())
+        .hover(move |s| if on { s.bg(rgb(0x9affca)) } else { s.bg(white_a(0.2)) })
         .cursor_pointer()
         .on_click(move |_, w, cx| toggle(!on, w, cx))
 }
@@ -346,13 +372,14 @@ pub fn filter_chip(id: &str, title: &str, icon: &str, on: bool, toggle: impl Fn(
 
 /// Page scaffold: big title, optional subtitle, scrolling content.
 pub fn page(id: &str, title_text: &str, subtitle: Option<String>, max_width: f32, content: Vec<AnyElement>) -> Stateful<Div> {
-    div().id(SharedString::from(id.to_string())).size_full().flex().flex_col().overflow_y_scroll().child(
+    div().id(SharedString::from(id.to_string())).size_full().flex().flex_col().items_center().overflow_y_scroll().child(
         div()
             .flex()
             .flex_col()
             .gap(px(28.))
             .px(px(36.))
-            .py(px(28.))
+            .pt(px(30.))
+            .pb(px(48.))
             .w_full()
             .max_w(px(max_width))
             .child(
@@ -360,8 +387,8 @@ pub fn page(id: &str, title_text: &str, subtitle: Option<String>, max_width: f32
                     .flex()
                     .flex_col()
                     .gap(px(6.))
-                    .child(title(26., title_text.to_string()))
-                    .when_some(subtitle, |d, s| d.child(body(s))),
+                    .child(div().text_size(px(28.)).font_weight(FontWeight::BOLD).text_color(text()).child(title_text.to_string()))
+                    .when_some(subtitle, |d, s| d.child(body(s).max_w(px(640.)))),
             )
             .children(content),
     )

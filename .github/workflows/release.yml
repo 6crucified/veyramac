@@ -7,6 +7,9 @@
 #   VERSION file; Z counts up from the last vX.Y.* tag (first one is .0).
 #   Bump VERSION (e.g. 0.2 -> 0.3) to start a new line.
 #
+# Highlights: edit RELEASE_NOTES.md in the pull request; the release made by
+# its merge puts that text first (only when the merge changed the file).
+#
 # The in-app updater (rust/crates/pixel-app/src/update.rs) reads the latest
 # release from the GitHub API and installs its DMG.
 name: Release
@@ -79,7 +82,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VER: ${{ steps.version.outputs.version }}
         run: |
-          cat > notes.md <<NOTES
+          # RELEASE_NOTES.md heads the notes only on the push that changed it,
+          # so a release never repeats the previous one's highlights.
+          : > notes.md
+          if [ -f RELEASE_NOTES.md ] && ! git diff --quiet HEAD^1 HEAD -- RELEASE_NOTES.md; then
+            cat RELEASE_NOTES.md >> notes.md
+            printf '\n---\n\n' >> notes.md
+          fi
+          cat >> notes.md <<NOTES
           **Install:** open \`Pixel-$VER.dmg\` and drag Pixel to Applications. Already installed? Pixel offers the update itself (Settings → Updates).
 
           First launch: Pixel isn't notarized, so macOS blocks it once. Open System Settings → Privacy & Security and click **Open Anyway**.

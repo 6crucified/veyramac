@@ -25,7 +25,11 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/licenses"
 cp "$BIN" "$APP/Contents/MacOS/Pixel"
 cp LICENSE NOTICE.md "$APP/Contents/Resources/"
-cp assets/Pixel.icns "$APP/Contents/Resources/Pixel.icns"   # from scripts/make-icon.swift
+# Icons come from scripts/make-icons.sh. Local (dev) builds get the template-style
+# icon so they're easy to tell apart from an installed release.
+ICON=assets/Pixel.icns
+[ -n "${PIXEL_VERSION:-}" ] || ICON=assets/PixelDev.icns
+cp "$ICON" "$APP/Contents/Resources/Pixel.icns"
 cp -R licenses/. "$APP/Contents/Resources/licenses/"
 [ -f ThirdParty/chiaki/COPYING ] && cp ThirdParty/chiaki/COPYING "$APP/Contents/Resources/licenses/chiaki-ng-COPYING.txt"
 

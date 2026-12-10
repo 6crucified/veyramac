@@ -10,7 +10,7 @@ The app is being rewritten in Rust under `rust/` (Cargo workspace, UI in gpui). 
 
 ## Releases and updates
 
-Every push to `main` (merged PR) runs `.github/workflows/release.yml` on a GitHub macOS runner: builds chiaki-ng (cached), `PIXEL_VERSION=X.Y.Z scripts/build-app.sh`, `scripts/make-dmg.sh` (Pixel.app + /Applications link), then publishes Release `vX.Y.Z` "Pixel X.Y.Z" with the DMG. `X.Y` = `VERSION` file, `Z` = last `vX.Y.*` tag + 1. PRs build the DMG as an artifact only. Local builds are `<VERSION>-dev` and never auto-check for updates. In-app updater: `rust/crates/pixel-app/src/update.rs` (GitHub `releases/latest` API → download DMG → `hdiutil attach` → stage → detached `swap.sh` waits for exit, swaps the bundle, relaunches).
+Every push to `main` (merged PR) runs `.github/workflows/release.yml` on a GitHub macOS runner: builds chiaki-ng (cached), `PIXEL_VERSION=X.Y.Z scripts/build-app.sh`, `scripts/make-dmg.sh` (Pixel.app + /Applications link), then publishes Release `vX.Y.Z` "Pixel X.Y.Z" with the DMG. `X.Y` = `VERSION` file, `Z` = last `vX.Y.*` tag + 1. PRs build the DMG as an artifact only. Local builds are `<VERSION>-dev` and never auto-check for updates. App icons: `scripts/make-icons.sh` (draws with `scripts/make-icon.swift`) → `assets/Pixel.icns` for releases, `assets/PixelDev.icns` (Apple template plate, same mark) for local builds. In-app updater: `rust/crates/pixel-app/src/update.rs` (GitHub `releases/latest` API → download DMG → `hdiutil attach` → stage → detached `swap.sh` waits for exit, swaps the bundle, relaunches).
 
 ## Toolchain constraints (important)
 

@@ -58,6 +58,11 @@ pub fn is_dev_build() -> bool {
     current_version().contains("-dev")
 }
 
+/// "Pixel", or "Pixel Dev" for local development builds.
+pub fn app_name() -> &'static str {
+    if is_dev_build() { "Pixel Dev" } else { "Pixel" }
+}
+
 /// "v1.2.3" / "1.2-dev" → (1, 2, 3) / (1, 2, 0).
 pub fn parse(v: &str) -> (u32, u32, u32) {
     let core = v.trim().trim_start_matches('v').split(['-', '+']).next().unwrap_or("");

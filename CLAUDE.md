@@ -6,11 +6,11 @@ Pixel for macOS: native Apple Silicon port of [Veyra](https://github.com/Likely7
 
 ## Rust rewrite (branch `rust-rewrite`)
 
-The app is being rewritten in Rust under `rust/` (Cargo workspace, UI in gpui). `scripts/build-app.sh` builds `build/Pixel.app` from it (`cargo build --release -p pixel-app`); the Swift sources below are kept for reference until cutover. Same constraints apply: CLT only (gpui feature `runtime_shaders`, Metal shaders compiled at runtime), never link x86_64 Homebrew, same Keychain services, bundle ID and UserDefaults keys as the Swift app. See `rust/README.md` for the crate map and app notes (test switches `PIXEL_NO_KEYCHAIN`, `PIXEL_PANE`, `PIXEL_DEBUG_VIEWS`).
+The app is being rewritten in Rust under `rust/` (Cargo workspace, UI in gpui). `scripts/build-app.sh` builds `build/Pixel Dev.app` from it (releases: `build/Pixel.app`) (`cargo build --release -p pixel-app`); the Swift sources below are kept for reference until cutover. Same constraints apply: CLT only (gpui feature `runtime_shaders`, Metal shaders compiled at runtime), never link x86_64 Homebrew, same Keychain services, bundle ID and UserDefaults keys as the Swift app. See `rust/README.md` for the crate map and app notes (test switches `PIXEL_NO_KEYCHAIN`, `PIXEL_PANE`, `PIXEL_DEBUG_VIEWS`).
 
 ## Releases and updates
 
-Every push to `main` (merged PR) runs `.github/workflows/release.yml` on a GitHub macOS runner: builds chiaki-ng (cached), `PIXEL_VERSION=X.Y.Z scripts/build-app.sh`, `scripts/make-dmg.sh` (Pixel.app + /Applications link), then publishes Release `vX.Y.Z` "Pixel X.Y.Z" with the DMG. `X.Y` = `VERSION` file, `Z` = last `vX.Y.*` tag + 1. PRs build the DMG as an artifact only. Local builds are `<VERSION>-dev` and never auto-check for updates. In-app updater: `rust/crates/pixel-app/src/update.rs` (GitHub `releases/latest` API → download DMG → `hdiutil attach` → stage → detached `swap.sh` waits for exit, swaps the bundle, relaunches).
+Every push to `main` (merged PR) runs `.github/workflows/release.yml` on a GitHub macOS runner: builds chiaki-ng (cached), `PIXEL_VERSION=X.Y.Z scripts/build-app.sh`, `scripts/make-dmg.sh` (Pixel.app + /Applications link), then publishes Release `vX.Y.Z` "Pixel X.Y.Z" with the DMG. `X.Y` = `VERSION` file, `Z` = last `vX.Y.*` tag + 1. PRs build the DMG as an artifact only. Local builds are `<VERSION>-dev` and never auto-check for updates. App icons: `scripts/make-icons.sh` (draws with `scripts/make-icon.swift`) → `assets/Pixel.icns` for releases, `assets/PixelDev.icns` (Apple template plate, same mark) for local builds. In-app updater: `rust/crates/pixel-app/src/update.rs` (GitHub `releases/latest` API → download DMG → `hdiutil attach` → stage → detached `swap.sh` waits for exit, swaps the bundle, relaunches).
 
 ## Toolchain constraints (important)
 
@@ -28,7 +28,7 @@ swift build                                   # debug build of everything
 swift test                                    # all tests (~20 s; GPU tests need Metal)
 swift test --filter PixelCoreTests            # pure-Swift logic only (fast)
 swift test --filter midpointQuality           # single test by function name
-scripts/build-app.sh [--open]                 # release build → build/Pixel.app (ad-hoc signed)
+scripts/build-app.sh [--open]                 # local build → "build/Pixel Dev.app" (ad-hoc signed; PIXEL_VERSION=X.Y.Z → build/Pixel.app)
 scripts/build-chiaki.sh                       # optional: build chiaki-ng → ThirdParty/chiaki/ (~3 min)
 swift build -c release --product pixel-bench
 .build/release/pixel-bench gpu|live|file <in> <out.mov>|devices
@@ -36,7 +36,7 @@ swift build -c release --product pixel-bench
 
 `pixel-bench gpu` prints per-stage GPU ms and PSNR vs exact ground truth (synthetic scene); `live` runs the whole engine headless against the test pattern with a virtual 60 Hz display. Use these to check performance/quality changes.
 
-To get logs from the app, launch the binary directly rather than via `open` (stderr is lost otherwise): `./build/Pixel.app/Contents/MacOS/Pixel > run.log 2>&1 &`. The engine prints an `engine: …` trace line every 5 s (rates, real/generated counts, late frames, latency, GPU ms, mode); Remote Play prints `stream t+Ns: …` lines and chiaki warnings/errors; the output view prints `present: just-in-time budget … missed refreshes …` every ~5 s. `PIXEL_AUTOSTART=remoteplay` starts the first paired console on launch, `PIXEL_AUTOSTART=pattern` the synthetic test pattern. `pixel-bench live --lead <ms>` sets how far ahead of each refresh the planner decides (default one refresh, like a plain display link). Each rebuild changes the ad-hoc signature, so macOS re-prompts for Keychain access to the Remote Play pairing.
+Logs go to `~/Library/Logs/Pixel/pixel.log`. Local builds are named "Pixel Dev" (`build/Pixel Dev.app`, template icon); run one next to an installed Pixel with `open -n "build/Pixel Dev.app"`. The engine prints an `engine: …` trace line every 5 s (rates, real/generated counts, late frames, latency, GPU ms, mode); Remote Play prints `stream t+Ns: …` lines and chiaki warnings/errors; the output view prints `present: just-in-time budget … missed refreshes …` every ~5 s. `PIXEL_AUTOSTART=remoteplay` starts the first paired console on launch, `PIXEL_AUTOSTART=pattern` the synthetic test pattern. `pixel-bench live --lead <ms>` sets how far ahead of each refresh the planner decides (default one refresh, like a plain display link). Each rebuild changes the ad-hoc signature, so macOS re-prompts for Keychain access to the Remote Play pairing.
 
 ## Architecture
 
@@ -87,7 +87,7 @@ Invariants to preserve:
 - Detection order (`AppModel.detectGame`): manual pick → PS4 discovery `running-app-*` fields → PSN presence (`PSNPresence`, PlayStation App OAuth client, refresh token in Keychain service `app.veyra.mac.psn`, polled every 5 s while streaming/capturing) → file name. **A PS5 does not send `running-app-*` in discovery** (checked with `pixel-bench devices`), so PS5 needs PSN linked.
 - My shell sandbox can't reach Sony hosts; the app can.
 - Launch on PS5: `PSNCloud` uses the PlayStation App's cloud API (`m.np.playstation.com/api/cloudAssistedNavigation/v2/users/me`): `GET /clients?platform=PS5&includeFields=device,systemData` lists consoles (`duid`) and installed titles; `POST /commands` with `{"commandDetail":{"platform":"PS5","duid":…,"commandType":"launchTitle","parameters":{"titleIds":[…]}}}` starts a game (also `enterWorkingMode`/`enterRestMode`). Source: hudsonbrendon/ha-playstation REVERSE_ENGINEERING.md. Needs "Stay connected to the internet" in rest mode.
-- PSN linking in the app: the user's DNS filter blocks `my.account.sony.com` (Sony's login SPA), so the working path is pasting an `npsso` (`PSNPresence.link(npsso:)`, cookie sent with `httpShouldHandleCookies = false`, redirects refused). Launch the app with `open build/Pixel.app` (launching from the sandboxed shell inherits its network block).
+- PSN linking in the app: the user's DNS filter blocks `my.account.sony.com` (Sony's login SPA), so the working path is pasting an `npsso` (`PSNPresence.link(npsso:)`, cookie sent with `httpShouldHandleCookies = false`, redirects refused). Launch the app with `open -n "build/Pixel Dev.app"` (launching from the sandboxed shell inherits its network block).
 
 ### Remote Play specifics
 

@@ -1,7 +1,7 @@
 # Pixel in Rust
 
 Full rewrite of Pixel (Swift/SwiftUI) in Rust, UI in [gpui](https://github.com/zed-industries/zed/tree/main/crates/gpui).
-`scripts/build-app.sh` now builds `build/Pixel.app` from this workspace. The Swift sources under `../Sources` stay for reference until the Rust app has been used day to day.
+`scripts/build-app.sh` now builds `build/Pixel Dev.app` (releases: `build/Pixel.app`) from this workspace. The Swift sources under `../Sources` stay for reference until the Rust app has been used day to day.
 
 ```bash
 cargo build

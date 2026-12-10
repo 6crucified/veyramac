@@ -100,11 +100,13 @@ fn player(m: &AppModel, live: bool, _window: &mut Window, cx: &mut Cx) -> impl I
             div()
                 .absolute()
                 .inset_0()
-                .rounded(px(14.))
+                .rounded(px(RADIUS + 2.))
                 .border_1()
-                .border_color(line())
+                .border_color(edge())
                 .overflow_hidden()
-                .when(!live, |d| d.bg(black_a(1.)))
+                .when(!live, |d| {
+                    d.bg(linear_gradient(160., linear_color_stop(rgb(0x0c1612), 0.), linear_color_stop(rgb(0x050506), 0.7)))
+                })
                 .child(content)
                 .when(live, |d| {
                     d.child(
@@ -171,7 +173,8 @@ fn empty_player(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
                 .flex_col()
                 .items_center()
                 .gap(px(8.))
-                .child(title(28., "30 fps in. 60 fps out."))
+                .child(div().text_size(px(11.)).font_weight(FontWeight::SEMIBOLD).text_color(accent()).child("FRAME GENERATION"))
+                .child(div().text_size(px(34.)).font_weight(FontWeight::BOLD).text_color(text()).child("30 fps in. 60 fps out."))
                 .child(body("Drop a video here, or pick a source.")),
         )
         .child(
@@ -234,7 +237,7 @@ fn stats_column(m: &AppModel, live: bool, cx: &mut Cx) -> impl IntoElement {
         .bg(surface_bg())
         .rounded(px(RADIUS))
         .border_1()
-        .border_color(line())
+        .border_color(edge())
         .when(!live, |d| d.opacity(0.55))
         .child(stat_row("Source", fmt_fps(met.content_fps), "fps unique".into(), text(), false))
         .child(stat_row(
@@ -405,7 +408,7 @@ pub fn fps_meter(h: &FpsHistory, live: bool) -> impl IntoElement {
         .bg(surface_bg())
         .rounded(px(RADIUS))
         .border_1()
-        .border_color(line())
+        .border_color(edge())
         .when(!live, |d| d.opacity(0.55))
         .child(
             div()
@@ -470,7 +473,7 @@ fn controller_panel(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
         .bg(surface_bg())
         .rounded(px(RADIUS))
         .border_1()
-        .border_color(line())
+        .border_color(edge())
         .child(
             div()
                 .flex()

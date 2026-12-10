@@ -194,7 +194,7 @@ pub fn settings(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
         "Mark generated frames",
         Some("Magenta border, for comparing generators."),
         s.mark_generated_frames,
-        true,
+        false,
         act_v(cx, |m, v, cx| m.set_settings(|s| s.mark_generated_frames = v, cx)),
     ));
     gen_rows.push(toggle_row(
@@ -642,7 +642,7 @@ pub fn keyboard(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
             vec![
                 row(
                     "Preset",
-                    Some("We will add support for more games soon.".into()),
+                    Some(if modified { "Your changes are saved with this preset." } else { "More game presets are coming." }.into()),
                     false,
                     label(format!("{preset_name}{}", if modified { " (your changes)" } else { "" })).text_color(text2()),
                 ),
@@ -697,7 +697,7 @@ pub fn keyboard(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
                     "Assign",
                     Some("Click a key box, then press a key or click a mouse button. Esc cancels. Changes are kept for this preset.".into()),
                     true,
-                    button("kb-reset", if modified { "Reset to preset" } else { "Preset keys" }, Kind::Ghost, true, modified, {
+                    button("kb-reset", "Reset to preset", Kind::Secondary, true, modified, {
                         let kb = kb.clone();
                         act(cx, move |_, _, _| kb.borrow_mut().reset_to_defaults())
                     }),
@@ -778,7 +778,7 @@ pub fn benchmark(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
 }
 
 fn tile(t: &str, v: String, s: String) -> impl IntoElement {
-    card().p(px(14.)).w(px(180.)).child(stat(t, v, Some(s), text(), false))
+    card().p(px(14.)).w_auto().flex_1().min_w(px(150.)).child(stat(t, v, Some(s), text(), false))
 }
 
 fn result(m: &AppModel, r: &pixel_engine::perf::Report, cx: &mut Cx) -> impl IntoElement {
@@ -876,20 +876,23 @@ fn result(m: &AppModel, r: &pixel_engine::perf::Report, cx: &mut Cx) -> impl Int
     let mut rows: Vec<AnyElement> = vec![div()
         .flex()
         .px(px(16.))
-        .py(px(8.))
-        .text_size(px(13.))
-        .font_weight(FontWeight::BOLD)
-        .children(["Mode", "Generation p95", "4K upscale p95", "Missed", "Fits"].iter().map(|h| div().flex_1().child(h.to_string())))
+        .py(px(10.))
+        .border_b_1()
+        .border_color(line())
+        .children(["Mode", "Generation p95", "4K upscale p95", "Missed", "Fits"].iter().map(|h| div().flex_1().child(caps(h))))
         .into_any_element()];
-    for q in &r.sweep {
+    let n = r.sweep.len();
+    for (i, q) in r.sweep.iter().enumerate() {
         let fits = q.fits(&target, v.slowdown);
         rows.push(
             div()
                 .flex()
+                .items_center()
                 .px(px(16.))
-                .py(px(6.))
+                .py(px(9.))
+                .when(i + 1 < n, |d| d.border_b_1().border_color(line()))
                 .text_size(px(13.))
-                .child(div().flex_1().child(q.quality.clone()))
+                .child(div().flex_1().font_weight(FontWeight::MEDIUM).child(q.quality.clone()))
                 .child(div().flex_1().font_family(MONO).child(format!("{} / {:.1}", fmt_ms(q.generation_ms_p95, 1), target.pair_budget_ms())))
                 .child(div().flex_1().font_family(MONO).child(format!("{} / {:.1}", fmt_ms(q.present_ms_p95, 1), target.upscale_budget_ms())))
                 .child(div().flex_1().font_family(MONO).child(format!("{:.1} %", q.missed_fraction * 100.0)))

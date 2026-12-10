@@ -25,6 +25,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/licenses"
 cp "$BIN" "$APP/Contents/MacOS/Pixel"
 cp LICENSE NOTICE.md "$APP/Contents/Resources/"
+cp assets/Pixel.icns "$APP/Contents/Resources/Pixel.icns"   # from scripts/make-icon.swift
 cp -R licenses/. "$APP/Contents/Resources/licenses/"
 [ -f ThirdParty/chiaki/COPYING ] && cp ThirdParty/chiaki/COPYING "$APP/Contents/Resources/licenses/chiaki-ng-COPYING.txt"
 
@@ -38,6 +39,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleIdentifier</key><string>app.pixel.mac</string>
   <key>CFBundleExecutable</key><string>Pixel</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>Pixel</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>

@@ -10,8 +10,8 @@ use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
-    MTLBuffer, MTLCommandBuffer, MTLCommandEncoder, MTLCommandQueue, MTLPixelFormat, MTLResourceOptions, MTLTexture,
-    MTLTextureUsage,
+    MTLBarrierScope, MTLBuffer, MTLCommandBuffer, MTLCommandEncoder, MTLCommandQueue, MTLComputeCommandEncoder,
+    MTLDispatchType, MTLPixelFormat, MTLResourceOptions, MTLTexture, MTLTextureUsage,
 };
 use objc2_foundation::NSString;
 use pixel_core::{PictureDifference, fourcc};
@@ -168,6 +168,19 @@ impl InterpolatorGeometry {
 pub fn on_completed(cb: &CommandBuffer, f: impl Fn(&CommandBuffer) + 'static) {
     let block = RcBlock::new(move |cb: NonNull<ProtocolObject<dyn MTLCommandBuffer>>| f(unsafe { cb.as_ref() }));
     unsafe { cb.addCompletedHandler(RcBlock::as_ptr(&block)) };
+}
+
+/// Concurrent compute encoder: dispatches without a `barrier` between them may
+/// overlap on the GPU. Motion and synthesis work on two independent sides
+/// (A→B and B→A), so each stage dispatches both sides, then one barrier.
+fn concurrent_encoder(cb: &CommandBuffer) -> Result<Retained<ProtocolObject<dyn MTLComputeCommandEncoder>>, GpuError> {
+    cb.computeCommandEncoderWithDispatchType(MTLDispatchType::Concurrent).ok_or(GpuError::Resource("encoder".into()))
+}
+
+/// Everything dispatched so far finishes (and its writes are visible) before
+/// anything dispatched after.
+fn barrier(enc: &ProtocolObject<dyn MTLComputeCommandEncoder>) {
+    enc.memoryBarrierWithScope(MTLBarrierScope::Textures | MTLBarrierScope::Buffers);
 }
 
 fn label(enc: &ProtocolObject<dyn objc2_metal::MTLComputeCommandEncoder>, s: &str) {
@@ -484,24 +497,29 @@ impl MotionEstimator {
     }
 
     fn encode(&self, cb: &CommandBuffer, a: &FrameSlot, b: &FrameSlot, temporal: Option<&Texture>) -> Result<(), GpuError> {
-        let enc = cb.computeCommandEncoder().ok_or(GpuError::Resource("encoder".into()))?;
+        let enc = concurrent_encoder(cb)?;
         label(&enc, "motion");
         let geo = &self.geo;
         let fine = geo.flow_level();
         let coarse = geo.coarsest_level().max(fine);
         let pstride = geo.quality.stride();
         let (mw, mh) = (a.motion_fwd.width() as f32, a.motion_fwd.height() as f32);
-        for dir in 0..2 {
-            let (src, dst) = if dir == 0 { (a, b) } else { (b, a) };
-            for level in (fine..=coarse).rev() {
-                let (w, h) = geo.level_sizes[level];
-                let has_init = level < coarse;
-                if has_init {
+        let sides = [(a, b), (b, a)];
+        // Coarse to fine; both directions of a stage run side by side (they
+        // touch disjoint textures and buffers), then one barrier.
+        for level in (fine..=coarse).rev() {
+            let (w, h) = geo.level_sizes[level];
+            let has_init = level < coarse;
+            if has_init {
+                for dir in 0..2 {
                     enc.tex(&self.dense[dir][level + 1], 0);
                     enc.tex(&self.init_flow[dir][level], 1);
                     enc.dispatch_2d(&self.p_upsample, w, h);
                 }
-                let grid = patch_grid(w, h, pstride);
+                barrier(&enc);
+            }
+            let grid = patch_grid(w, h, pstride);
+            for (dir, (src, dst)) in sides.iter().enumerate() {
                 let p = PatchParams {
                     w: w as u32,
                     h: h as u32,
@@ -525,11 +543,33 @@ impl MotionEstimator {
                 enc.buf(&self.patch_buf[dir], 0);
                 enc.bytes(&p, 1);
                 enc.dispatch_1d(&self.p_patch, grid.0 * grid.1 * 32, 256);
+            }
+            barrier(&enc);
+            for (dir, (src, dst)) in sides.iter().enumerate() {
+                let p = PatchParams {
+                    w: w as u32,
+                    h: h as u32,
+                    patches_x: grid.0 as u32,
+                    patches_y: grid.1 as u32,
+                    stride: pstride as u32,
+                    iterations: 0,
+                    has_init: 0,
+                    has_temporal: 0,
+                    temporal_coord_scale: [0.0; 2],
+                    temporal_value_scale: [0.0; 2],
+                    search_radius: 0,
+                    temporal_sign: 0.0,
+                    pad0: 0,
+                    pad1: 0,
+                };
                 enc.tex(&src.pyramid[level], 0);
                 enc.tex(&dst.pyramid[level], 1);
                 enc.tex(&self.dense[dir][level], 2);
+                enc.buf(&self.patch_buf[dir], 0);
+                enc.bytes(&p, 1);
                 enc.dispatch_2d(&self.p_densify, w, h);
             }
+            barrier(&enc);
         }
         let (mut f_ab, mut f_ba) = (&self.dense[0][fine], &self.dense[1][fine]);
         if geo.quality.median() {
@@ -539,6 +579,7 @@ impl MotionEstimator {
                 enc.tex(&self.median_tmp[dir], 1);
                 enc.dispatch_2d(&self.p_median, fw, fh);
             }
+            barrier(&enc);
             f_ab = &self.median_tmp[0];
             f_ba = &self.median_tmp[1];
         }
@@ -621,7 +662,7 @@ impl Synthesizer {
     }
 
     fn encode(&self, cb: &CommandBuffer, a: &FrameSlot, b: &FrameSlot, t: f32, output: &Texture, overlay: bool) -> Result<(), GpuError> {
-        let enc = cb.computeCommandEncoder().ok_or(GpuError::Resource("encoder".into()))?;
+        let enc = concurrent_encoder(cb)?;
         label(&enc, "synthesis");
         let (fw, fh) = self.geo.flow_size();
         let n = (fw * fh) as u32;
@@ -639,17 +680,20 @@ impl Synthesizer {
         let flows = [&a.motion_fwd, &a.motion_bwd];
         let fl = self.geo.flow_level();
         let lum = [&a.pyramid[fl], &b.pyramid[fl]];
+        // Each stage runs for both sides at once, then one barrier.
         for side in 0..2 {
             enc.buf(&self.claims[side], 0);
             enc.bytes(&n, 1);
             enc.dispatch_1d(&self.p_clear, n as usize, 256);
         }
+        barrier(&enc);
         for side in 0..2 {
             enc.tex(flows[side], 0);
             enc.buf(&self.claims[side], 0);
             enc.bytes(&params(side), 1);
             enc.dispatch_2d(&self.p_splat, fw, fh);
         }
+        barrier(&enc);
         for side in 0..2 {
             enc.buf(&self.claims[side], 0);
             enc.tex(flows[side], 0);
@@ -657,6 +701,7 @@ impl Synthesizer {
             enc.bytes(&params(side), 1);
             enc.dispatch_2d(&self.p_resolve, fw, fh);
         }
+        barrier(&enc);
         for side in 0..2 {
             enc.tex(&self.mid[side], 0);
             enc.tex(&self.mid[1 - side], 1);
@@ -666,6 +711,7 @@ impl Synthesizer {
             enc.bytes(&params(side), 1);
             enc.dispatch_2d(&self.p_fill, fw, fh);
         }
+        barrier(&enc);
         enc.tex(&a.rgba, 0);
         enc.tex(&b.rgba, 1);
         enc.tex(&self.filled[0], 2);

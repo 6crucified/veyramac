@@ -227,22 +227,31 @@ kernel void flow_upsample(texture2d<float, access::sample> coarse [[texture(0)]]
 }
 
 // Component-wise 3x3 median: removes isolated wrong patches (quality mode).
+// Fixed 19-exchange median-of-9 network on float2 (x and y sorted
+// independently, so it is the exact per-component median), all in registers.
+// The earlier array sort spilled to thread memory and cost ~40 % of motion.
+#define MED_SORT(a, b) { float2 lo_ = min(a, b); b = max(a, b); a = lo_; }
 kernel void flow_median(texture2d<float, access::read>  src [[texture(0)]],
                         texture2d<float, access::write> dst [[texture(1)]],
                         uint2 gid [[thread_position_in_grid]]) {
     uint w = src.get_width(), h = src.get_height();
     if (gid.x >= w || gid.y >= h) return;
-    float xs[9], ys[9]; int n = 0;
-    for (int dy = -1; dy <= 1; ++dy) for (int dx = -1; dx <= 1; ++dx) {
-        uint2 q = uint2(clamp(int2(gid) + int2(dx, dy), int2(0), int2(w - 1, h - 1)));
-        float2 v = src.read(q).xy; xs[n] = v.x; ys[n] = v.y; ++n;
-    }
-    for (int i = 0; i < 5; ++i) for (int j = i + 1; j < 9; ++j) {
-        if (xs[j] < xs[i]) { float t = xs[i]; xs[i] = xs[j]; xs[j] = t; }
-        if (ys[j] < ys[i]) { float t = ys[i]; ys[i] = ys[j]; ys[j] = t; }
-    }
-    dst.write(float4(xs[4], ys[4], 0, 0), gid);
+    int2 hi = int2(w - 1, h - 1), g = int2(gid);
+    #define AT(dx, dy) src.read(uint2(clamp(g + int2(dx, dy), int2(0), hi))).xy
+    float2 p0 = AT(-1, -1), p1 = AT(0, -1), p2 = AT(1, -1);
+    float2 p3 = AT(-1,  0), p4 = AT(0,  0), p5 = AT(1,  0);
+    float2 p6 = AT(-1,  1), p7 = AT(0,  1), p8 = AT(1,  1);
+    #undef AT
+    MED_SORT(p1, p2) MED_SORT(p4, p5) MED_SORT(p7, p8)
+    MED_SORT(p0, p1) MED_SORT(p3, p4) MED_SORT(p6, p7)
+    MED_SORT(p1, p2) MED_SORT(p4, p5) MED_SORT(p7, p8)
+    MED_SORT(p0, p3) MED_SORT(p5, p8) MED_SORT(p4, p7)
+    MED_SORT(p3, p6) MED_SORT(p1, p4) MED_SORT(p2, p5)
+    MED_SORT(p4, p7) MED_SORT(p4, p2) MED_SORT(p6, p4)
+    MED_SORT(p4, p2)
+    dst.write(float4(p4, 0, 0), gid);
 }
+#undef MED_SORT
 
 // Forward-backward consistency and photometric error for both directions.
 // outAB/outBA: xy flow, z |f + f_other(x+f)| (flow px), w |I1(x+f) - I0(x)| (0..1).
@@ -414,13 +423,17 @@ kernel void composite(texture2d<float, access::sample> A [[texture(0)]],
     // HUD lock: a pixel whose 3x3 neighbourhood is identical in A and B did not
     // move (HUD, minimap, subtitles, letterbox). Keep it exactly instead of
     // letting motion from the world around it drag it along.
-    float stat = 0;
-    for (int dy = -1; dy <= 1; ++dy) for (int dx = -1; dx <= 1; ++dx) {
-        float2 q = pf + float2(dx, dy) * 2.0;
-        stat = max(stat, length(A.sample(linPix, q).rgb - B.sample(linPix, q).rgb));
-    }
+    // Centre first; stop as soon as lockK reaches 0 (the pixel moved, which is
+    // most of the picture in motion), so moving areas take 2 samples, not 18.
+    float4 a0 = A.sample(linPix, pf), b0 = B.sample(linPix, pf);
+    float stat = length(a0.rgb - b0.rgb);
     float lockK = 1.0 - saturate((stat - 0.012) / 0.02);
-    c = mix(c, 0.5 * (A.sample(linPix, pf) + B.sample(linPix, pf)), lockK);
+    for (int d = 0; d < 8 && lockK > 0; ++d) {
+        float2 q = pf + float2(kDirs[d]) * 2.0;
+        stat = max(stat, length(A.sample(linPix, q).rgb - B.sample(linPix, q).rgb));
+        lockK = 1.0 - saturate((stat - 0.012) / 0.02);
+    }
+    if (lockK > 0) c = mix(c, 0.5 * (a0 + b0), lockK);
     if (p.overlay != 0 && (gid.x < 6 || gid.y < 6 || gid.x >= W - 6 || gid.y >= H - 6)) c = float4(1.0, 0.25, 0.85, 1);
     out.write(float4(c.rgb, 1), gid);
 }

@@ -133,16 +133,16 @@ fn main() {
         ]);
         cx.set_menus(vec![
             Menu {
-                name: "Pixel".into(),
+                name: update::app_name().into(),
                 items: vec![
                     MenuItem::action("Settings…", OpenSettings),
                     MenuItem::action("Check for Updates…", CheckForUpdates),
                     MenuItem::action("Setup Assistant…", SetupAssistant),
                     MenuItem::separator(),
-                    MenuItem::action("Hide Pixel", Hide),
+                    MenuItem::action(format!("Hide {}", update::app_name()), Hide),
                     MenuItem::action("Hide Others", HideOthers),
                     MenuItem::separator(),
-                    MenuItem::action("Quit Pixel", Quit),
+                    MenuItem::action(format!("Quit {}", update::app_name()), Quit),
                 ],
             },
             Menu { name: "File".into(), items: vec![MenuItem::action("Open Video File…", OpenVideoFile)] },
@@ -167,7 +167,7 @@ fn main() {
 
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(1320.), px(860.)), cx))),
-            titlebar: Some(TitlebarOptions { title: Some("Pixel".into()), appears_transparent: true, traffic_light_position: Some(point(px(18.), px(18.))) }),
+            titlebar: Some(TitlebarOptions { title: Some(update::app_name().into()), appears_transparent: true, traffic_light_position: Some(point(px(18.), px(18.))) }),
             window_background: WindowBackgroundAppearance::Transparent,
             window_min_size: Some(size(px(1080.), px(700.))),
             app_id: Some("app.pixel.mac".into()),

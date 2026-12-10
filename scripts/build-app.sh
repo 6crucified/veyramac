@@ -27,8 +27,8 @@ cp "$BIN" "$APP/Contents/MacOS/Pixel"
 cp LICENSE NOTICE.md "$APP/Contents/Resources/"
 # Icons come from scripts/make-icons.sh. Local (dev) builds get the template-style
 # icon so they're easy to tell apart from an installed release.
-ICON=assets/Pixel.icns
-[ -n "${PIXEL_VERSION:-}" ] || ICON=assets/PixelDev.icns
+ICON=assets/Pixel.icns NAME=Pixel
+[ -n "${PIXEL_VERSION:-}" ] || { ICON=assets/PixelDev.icns; NAME="Pixel Dev"; }
 cp "$ICON" "$APP/Contents/Resources/Pixel.icns"
 cp -R licenses/. "$APP/Contents/Resources/licenses/"
 [ -f ThirdParty/chiaki/COPYING ] && cp ThirdParty/chiaki/COPYING "$APP/Contents/Resources/licenses/chiaki-ng-COPYING.txt"
@@ -38,8 +38,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Pixel</string>
-  <key>CFBundleDisplayName</key><string>Pixel</string>
+  <key>CFBundleName</key><string>${NAME}</string>
+  <key>CFBundleDisplayName</key><string>${NAME}</string>
   <key>CFBundleIdentifier</key><string>app.pixel.mac</string>
   <key>CFBundleExecutable</key><string>Pixel</string>
   <key>CFBundlePackageType</key><string>APPL</string>

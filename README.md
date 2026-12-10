@@ -76,7 +76,7 @@ swift build -c release
 scripts/build-app.sh --open
 ```
 
-`scripts/build-app.sh` produces `build/Pixel.app` (arm64, ad-hoc signed,
+`scripts/build-app.sh` produces `build/Pixel Dev.app` (release builds: `build/Pixel.app`; arm64, ad-hoc signed,
 Info.plist with camera and local-network usage strings).
 
 ### Remote Play backend (optional)

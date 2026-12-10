@@ -42,6 +42,8 @@ actions!(
         Hide,
         HideOthers,
         SetupAssistant,
+        OpenSettings,
+        CheckForUpdates,
         OpenVideoFile,
         StartStop,
         PsButton,
@@ -118,6 +120,7 @@ fn main() {
         }
         cx.bind_keys([
             KeyBinding::new("cmd-q", Quit, None),
+            KeyBinding::new("cmd-,", OpenSettings, None),
             KeyBinding::new("cmd-h", Hide, None),
             KeyBinding::new("alt-cmd-h", HideOthers, None),
             KeyBinding::new("cmd-m", Minimize, None),
@@ -132,6 +135,8 @@ fn main() {
             Menu {
                 name: "Pixel".into(),
                 items: vec![
+                    MenuItem::action("Settings…", OpenSettings),
+                    MenuItem::action("Check for Updates…", CheckForUpdates),
                     MenuItem::action("Setup Assistant…", SetupAssistant),
                     MenuItem::separator(),
                     MenuItem::action("Hide Pixel", Hide),
@@ -200,6 +205,11 @@ fn main() {
             }};
         }
         model_action!(SetupAssistant, |m, _cx| m.show_onboarding = true);
+        model_action!(OpenSettings, |m, _cx| m.pane = model::Pane::Settings);
+        model_action!(CheckForUpdates, |m, cx| {
+            m.pane = model::Pane::Settings;
+            m.check_for_updates(true, cx);
+        });
         model_action!(OpenVideoFile, |m, cx| {
             m.pane = model::Pane::Dashboard;
             m.open_file(false, cx)

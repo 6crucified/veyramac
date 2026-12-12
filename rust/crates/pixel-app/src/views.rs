@@ -38,13 +38,24 @@ pub fn act_v<T: 'static>(cx: &Cx, f: impl Fn(&mut AppModel, T, &mut Context<AppM
     }
 }
 
-pub fn root(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+pub fn root(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> AnyElement {
     m.video.begin_frame(window);
     // A sheet or alert covers the video: clicks are for it, not the game.
     let overlay = m.alert.is_some() || m.login_pin_request.is_some() || m.show_game_picker || m.show_psn_link || m.show_onboarding;
+    crate::keyinput::VIDEO_HOLE.with(|r| r.set(None));
     crate::keyinput::VIDEO_RECT.with(|r| {
         r.set(m.video.output_rect().filter(|_| !overlay).map(|b| (f64::from(b.origin.x), f64::from(b.origin.y), f64::from(b.size.width), f64::from(b.size.height))))
     });
+    sync_theater(m, window, cx);
+    if m.theater {
+        // No background: the video sits behind gpui's view and shows through.
+        return div()
+            .size_full()
+            .text_color(text())
+            .font_family(".SystemUIFont")
+            .child(dashboard::player(m, true, window, cx))
+            .into_any_element();
+    }
     let pane = match &m.startup_error {
         Some(err) => div()
             .size_full()
@@ -96,6 +107,15 @@ pub fn root(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> impl IntoElem
         .when(m.show_game_picker, |d| d.child(game_picker(m, cx)))
         .when(m.show_psn_link, |d| d.child(psn_link_sheet(m, cx)))
         .when(m.show_onboarding, |d| d.child(onboarding::view(m, cx)))
+        .into_any_element()
+}
+
+/// The theater (player filling the window, no sidebar or panels) ends when
+/// the stream stops or the output moves to another display.
+fn sync_theater(m: &mut AppModel, _window: &mut Window, _cx: &mut Cx) {
+    if m.theater && (!(m.is_running || m.is_busy) || m.video.output_screen().is_some()) {
+        m.theater = false;
+    }
 }
 
 /// The window's title bar is transparent and gpui draws over it, so the
@@ -175,14 +195,24 @@ fn sidebar(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
         .child(div().flex_1())
         .when_some(
             match &m.update {
-                crate::update::UpdateState::Available(r) => Some(r.version.clone()),
+                crate::update::UpdateState::Available(r) => Some((format!("↓  Update to {}", r.version), true)),
+                crate::update::UpdateState::Installing(v) => Some((format!("Installing {v}…"), false)),
+                crate::update::UpdateState::Failed(_) => Some(("Update failed · details".to_string(), true)),
                 _ => None,
             },
-            |d, v| {
+            |d, (label, enabled)| {
+                let failed = matches!(m.update, crate::update::UpdateState::Failed(_));
                 d.child(
                     div().px(px(10.)).pb(px(12.)).child(
-                        button("sidebar-update", format!("↓  Update to {v}"), Kind::Primary, true, true, act(cx, |m, _, _| m.pane = Pane::Settings))
-                            .w_full(),
+                        button(
+                            "sidebar-update",
+                            label,
+                            if failed { Kind::Secondary } else { Kind::Primary },
+                            true,
+                            enabled,
+                            act(cx, move |m, _, cx| if failed { m.pane = Pane::Settings } else { m.install_update(cx) }),
+                        )
+                        .w_full(),
                     ),
                 )
             },

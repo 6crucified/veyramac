@@ -25,6 +25,9 @@ thread_local! {
     pub static EDITING_TEXT: Cell<bool> = const { Cell::new(false) };
     /// Video rectangle in window points, top-left origin (clicks on the video).
     pub static VIDEO_RECT: Cell<Option<(f64, f64, f64, f64)>> = const { Cell::new(None) };
+    /// Controls drawn over the video (full-screen button): clicks there are
+    /// the app's, not the game's. Same coordinates as `VIDEO_RECT`.
+    pub static VIDEO_HOLE: Cell<Option<(f64, f64, f64, f64)>> = const { Cell::new(None) };
     /// Set when something visible changed (keys held), so the UI redraws.
     pub static DIRTY: Cell<bool> = const { Cell::new(false) };
 }
@@ -411,7 +414,8 @@ fn on_video(e: &NSEvent) -> bool {
     let h = view.frame().size.height;
     let p = e.locationInWindow();
     let (x, y) = (p.x, h - p.y);
-    VIDEO_RECT.with(|r| r.get()).is_some_and(|(rx, ry, rw, rh)| x >= rx && x <= rx + rw && y >= ry && y <= ry + rh)
+    let inside = |(rx, ry, rw, rh): (f64, f64, f64, f64)| x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
+    VIDEO_RECT.with(|r| r.get()).is_some_and(inside) && !VIDEO_HOLE.with(|r| r.get()).is_some_and(inside)
 }
 
 pub fn modifier_flag(code: u16) -> Option<NSEventModifierFlags> {

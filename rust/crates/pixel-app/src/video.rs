@@ -154,7 +154,10 @@ impl VideoHost {
             )
         };
         unsafe { w.setReleasedWhenClosed(false) };
-        w.setCollectionBehavior(NSWindowCollectionBehavior::FullScreenPrimary);
+        // A borderless window can't use AppKit full screen (toggleFullScreen
+        // did nothing): cover the whole screen, above the menu bar and Dock.
+        w.setCollectionBehavior(NSWindowCollectionBehavior::CanJoinAllSpaces | NSWindowCollectionBehavior::FullScreenAuxiliary);
+        w.setLevel(objc2_app_kit::NSMainMenuWindowLevel + 1);
         w.setBackgroundColor(Some(&NSColor::blackColor()));
         let v = PresentationView::new(mtm, engine, ViewMode::Output);
         v.set_vsync(vsync);
@@ -164,8 +167,7 @@ impl VideoHost {
         v.view.setAutoresizingMask(objc2_app_kit::NSAutoresizingMaskOptions::ViewWidthSizable | objc2_app_kit::NSAutoresizingMaskOptions::ViewHeightSizable);
         w.setContentView(Some(&v.view));
         w.setFrame_display(frame, true);
-        w.makeKeyAndOrderFront(None);
-        w.toggleFullScreen(None);
+        w.orderFrontRegardless();
         let name = scr.localizedName().to_string();
         self.inner.borrow_mut().out_window = Some((w, v, name));
     }
@@ -198,6 +200,16 @@ pub fn prepare_window(window: &Window) {
         w.setOpaque(false);
         w.setBackgroundColor(Some(&NSColor::colorWithSRGBRed_green_blue_alpha(0.043, 0.043, 0.051, 1.0)));
         w.setMovableByWindowBackground(false);
+        // Launched from the background (updater relaunch, `open` from a
+        // script) the app may not be allowed to activate, and the window then
+        // opened behind other apps or on another Space: nothing showed.
+        // Bring it to the active Space and in front regardless.
+        // (Only while ordering front: it would keep the window out of full screen.)
+        let behavior = w.collectionBehavior();
+        w.setCollectionBehavior(behavior | NSWindowCollectionBehavior::MoveToActiveSpace);
+        w.orderFrontRegardless();
+        w.makeKeyWindow();
+        w.setCollectionBehavior(behavior);
     }
 }
 

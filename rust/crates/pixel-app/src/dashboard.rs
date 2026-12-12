@@ -46,7 +46,7 @@ pub fn view(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> impl IntoElem
                         .min_w_0()
                         .gap(px(12.))
                         .when(live || m.manual_game.is_some(), |d| d.child(now_playing(m, cx)))
-                        .child(player(m, live, window, cx)),
+                        .child(player(m, false, window, cx)),
                 )
                 .child(stats_column(m, live, cx)),
         )
@@ -60,7 +60,10 @@ pub fn view(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> impl IntoElem
         )
 }
 
-fn player(m: &AppModel, live: bool, _window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+/// The video, fitted to the picture's aspect ratio (no black bars inside the
+/// frame). `theater`: full-window player, no frame.
+pub fn player(m: &AppModel, theater: bool, _window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+    let live = m.is_running || m.is_busy;
     let met = &m.metrics;
     let out_screen = m.video.output_screen();
     let content: AnyElement = match (&m.engine, live, out_screen) {
@@ -78,7 +81,7 @@ fn player(m: &AppModel, live: bool, _window: &mut Window, cx: &mut Cx) -> impl I
             .into_any_element(),
         (Some(engine), true, None) => m
             .video
-            .slot(engine.clone(), ViewMode::Output, m.settings.vsync, m.settings.just_in_time_rendering, 14.0)
+            .slot(engine.clone(), ViewMode::Output, m.settings.vsync, m.settings.just_in_time_rendering, if theater { 0.0 } else { 14.0 })
             .into_any_element(),
         _ => empty_player(m, cx).into_any_element(),
     };
@@ -87,22 +90,45 @@ fn player(m: &AppModel, live: bool, _window: &mut Window, cx: &mut Cx) -> impl I
     } else {
         format!("{} fps", fmt_fps(met.output_fps))
     };
+    // Fit the picture's aspect ratio into the space measured last frame.
+    let aspect = met.format.filter(|f| f.width > 0 && f.height > 0).map(|f| f.width as f32 / f.height as f32).unwrap_or(16. / 9.);
+    let area = m.player_area.get();
+    let (bw, bh) = if live && area.width > px(0.) && area.height > px(0.) {
+        let (aw, ah) = (f32::from(area.width), f32::from(area.height));
+        if aw / ah > aspect { (ah * aspect, ah) } else { (aw, aw / aspect) }
+    } else {
+        (f32::from(area.width), f32::from(area.height))
+    };
+    let measured = m.player_area.clone();
     div()
         .relative()
         .w_full()
-        .flex_1()
+        .when(theater, |d| d.h_full())
+        .when(!theater, |d| d.flex_1())
         .min_h_0()
         .flex()
         .items_center()
         .justify_center()
         .child(
-            // 16:9 box fitted in the available space
+            canvas(
+                move |b, window, _| {
+                    if measured.get() != b.size {
+                        measured.set(b.size);
+                        window.refresh();
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .inset_0(),
+        )
+        .child(
             div()
-                .absolute()
-                .inset_0()
-                .rounded(px(RADIUS + 2.))
-                .border_1()
-                .border_color(edge())
+                .relative()
+                .flex_none()
+                .when(bw > 0. && bh > 0., |d| d.w(px(bw.floor())).h(px(bh.floor())))
+                .when(!(bw > 0. && bh > 0.), |d| d.size_full())
+                .when(!theater, |d| d.rounded(px(RADIUS + 2.)).border_1().border_color(edge()))
                 .overflow_hidden()
                 .when(!live, |d| {
                     d.bg(linear_gradient(160., linear_color_stop(rgb(0x0c1612), 0.), linear_color_stop(rgb(0x050506), 0.7)))
@@ -112,7 +138,7 @@ fn player(m: &AppModel, live: bool, _window: &mut Window, cx: &mut Cx) -> impl I
                     d.child(
                         div()
                             .absolute()
-                            .top(px(14.))
+                            .top(px(if theater { 40. } else { 14. }))
                             .left(px(14.))
                             .flex()
                             .gap(px(6.))
@@ -126,7 +152,26 @@ fn player(m: &AppModel, live: bool, _window: &mut Window, cx: &mut Cx) -> impl I
                             .absolute()
                             .top(px(12.))
                             .right(px(12.))
-                            .child(button("full", "⤢", Kind::Secondary, true, true, act(cx, |m, _, cx| m.open_output_window(cx)))),
+                            .child(
+                                // Clicks here are for the app, not the game.
+                                canvas(
+                                    |b, _, _| b,
+                                    |_, b, _, _| {
+                                        let (x, y, w, h) = (f64::from(b.origin.x), f64::from(b.origin.y), f64::from(b.size.width), f64::from(b.size.height));
+                                        crate::keyinput::VIDEO_HOLE.with(|r| r.set(Some((x - 6., y - 6., w + 12., h + 12.))));
+                                    },
+                                )
+                                .absolute()
+                                .inset_0(),
+                            )
+                            .child(button(
+                                "full",
+                                if theater { "⤡" } else { "⤢" },
+                                Kind::Secondary,
+                                true,
+                                true,
+                                act(cx, |m, _, _| m.theater = !m.theater),
+                            )),
                     )
                 })
                 .when(live && m.show_source_preview && m.engine.is_some(), |d| {

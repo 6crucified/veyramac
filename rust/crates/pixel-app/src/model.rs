@@ -202,6 +202,14 @@ pub struct AppModel {
     pub frame_gen_enabled: bool,
     pub upscaling_enabled: bool,
     pub show_source_preview: bool,
+    /// Full-screen player: the main window goes full screen showing only the video.
+    pub theater: bool,
+    /// Settings: the Advanced section is open.
+    pub show_advanced: bool,
+    /// While in the theater: (we put the window in full screen, it has been seen full screen).
+    pub theater_fs: Option<(bool, bool)>,
+    /// Space available to the player last frame (the picture is fitted into it).
+    pub player_area: std::rc::Rc<std::cell::Cell<gpui::Size<gpui::Pixels>>>,
     pub auto_optimize_wifi: bool,
     pub perf: PerfPhase,
     perf_cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
@@ -274,7 +282,8 @@ impl AppModel {
             catalog_status: String::new(),
             catalog_loading: false,
             show_game_picker: false,
-            psn_linked: !no_keychain() && psn::is_linked(),
+            // Read from the Keychain after the window is up (see below).
+            psn_linked: false,
             show_psn_link: false,
             presence_game: None,
             cloud_consoles: vec![],
@@ -295,7 +304,7 @@ impl AppModel {
             is_busy: false,
             alert: None,
             consoles: vec![],
-            paired: if no_keychain() { vec![] } else { keychain::all_consoles() },
+            paired: vec![],
             pairing_status: None,
             login_pin_request: None,
             selected_screen: 0,
@@ -307,6 +316,10 @@ impl AppModel {
             frame_gen_enabled: stored_switch("frameGenEnabled"),
             upscaling_enabled: stored_switch("upscalingEnabled"),
             show_source_preview: native::get_bool("showSourcePreview").unwrap_or(true),
+            theater: false,
+            show_advanced: false,
+            theater_fs: None,
+            player_area: Default::default(),
             auto_optimize_wifi: native::get_bool("autoOptimizeWiFi").unwrap_or(false),
             perf: PerfPhase::Idle,
             perf_cancel: None,
@@ -333,14 +346,28 @@ impl AppModel {
         m.refresh_endpoints(cx);
         // PIXEL_AUTOSTART=remoteplay starts the first paired console on launch;
         // PIXEL_AUTOSTART=pattern starts the synthetic test pattern.
-        match std::env::var("PIXEL_AUTOSTART").as_deref() {
-            Ok("pattern") => m.start_test_pattern(cx),
-            Ok("remoteplay") => {
-                if let Some(c) = m.paired.first().cloned() {
-                    m.start_remote_play(c, cx);
-                }
-            }
-            _ => {}
+        if std::env::var("PIXEL_AUTOSTART").as_deref() == Ok("pattern") {
+            m.start_test_pattern(cx);
+        }
+        // Keychain reads can stop for an access prompt (every new build has a
+        // new signature, updates included). Done on the main thread before the
+        // window existed, that left the app running with no window until the
+        // prompt was answered; do them in the background instead.
+        if !no_keychain() {
+            m.bg(
+                cx,
+                || (psn::is_linked(), keychain::all_consoles()),
+                |m, (linked, paired), cx| {
+                    m.psn_linked = linked;
+                    m.paired = paired;
+                    m.detect_game();
+                    if std::env::var("PIXEL_AUTOSTART").as_deref() == Ok("remoteplay") {
+                        if let Some(c) = m.paired.first().cloned() {
+                            m.start_remote_play(c, cx);
+                        }
+                    }
+                },
+            );
         }
         m
     }

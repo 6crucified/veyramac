@@ -15,6 +15,7 @@ use pixel_input::remoteplay::{Resolution, backend_available, backend_version};
 use crate::dashboard::generator_label;
 use crate::model::{AppModel, PerfPhase, SignInKind};
 use crate::native;
+use crate::preset::Preset;
 use crate::update::{self, UpdateState};
 use crate::theme::*;
 use crate::views::{Cx, act, act_v, dropdown};
@@ -39,6 +40,7 @@ pub fn settings(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
                 .into_any_element(),
         );
     }
+    content.push(picture_section(&s, cx).into_any_element());
     if m.source_kind == SourceKind::CaptureCard {
         let res_opts = [(720, "1280×720"), (1080, "1920×1080"), (1440, "2560×1440"), (2160, "3840×2160")];
         let cur = res_opts.iter().find(|o| o.0 == s.capture_request.height).map(|o| o.1.to_string());
@@ -205,16 +207,53 @@ pub fn settings(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
         true,
         act_v(cx, |m, v, cx| m.set_settings(|s| s.split_compare = v, cx)),
     ));
-    content.push(section("Frame generation", None, gen_rows).into_any_element());
 
     let screens = native::screen_names();
     let up_opts: Vec<(UpscalingMode, &str)> =
         if ai_upscaling_available() { vec![(UpscalingMode::Ai, "AI"), (UpscalingMode::Standard, "Standard")] } else { vec![(UpscalingMode::Standard, "Standard")] };
+    content.push(section("Display", None, vec![
+                row(
+                    "Output display",
+                    Some("Full screen on another display. For this window, use the ⤢ button on the picture or ⌃⌘F.".into()),
+                    true,
+                    div()
+                        .flex()
+                        .gap(px(8.))
+                        .child(dropdown(
+                            "screen",
+                            screens.get(m.selected_screen).cloned(),
+                            screens.clone(),
+                            vec![],
+                            Some(170.),
+                            cx,
+                            |m, i, _| m.selected_screen = i,
+                        ))
+                        .child(if m.video.output_screen().is_some() {
+                            button("out-close", "Close", Kind::Secondary, true, true, act(cx, |m, _, cx| m.close_output_window(cx)))
+                        } else {
+                            button("out-full", "Full screen", Kind::Secondary, true, true, act(cx, |m, _, cx| m.open_output_window(cx)))
+                        }),
+                ),
+    ]).into_any_element());
+    content.push(section("Updates", None, vec![update_row(m, cx)]).into_any_element());
+    let open = m.show_advanced;
     content.push(
-        section(
-            "Display",
-            None,
-            vec![
+        div()
+            .id("adv-toggle")
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .px(px(4.))
+            .cursor_pointer()
+            .on_click(act(cx, |m, _, _| m.show_advanced = !m.show_advanced))
+            .child(div().text_size(px(11.)).text_color(text3()).child(if open { "▾" } else { "▸" }))
+            .child(caps("Advanced"))
+            .child(small("Every setting, for those who know what they're doing.").text_color(text3()))
+            .into_any_element(),
+    );
+    if open {
+        content.push(section("Frame generation", None, gen_rows).into_any_element());
+        content.push(section("Display", None, vec![
                 row(
                     "Upscaling",
                     Some(
@@ -237,35 +276,49 @@ pub fn settings(m: &AppModel, cx: &mut Cx) -> impl IntoElement {
                     false,
                     act_v(cx, |m, v, cx| m.set_settings(|s| s.just_in_time_rendering = v, cx)),
                 ),
-                row(
-                    "Output display",
-                    None,
-                    false,
-                    div()
-                        .flex()
-                        .gap(px(8.))
-                        .child(dropdown(
-                            "screen",
-                            screens.get(m.selected_screen).cloned(),
-                            screens.clone(),
-                            vec![],
-                            Some(170.),
-                            cx,
-                            |m, i, _| m.selected_screen = i,
-                        ))
-                        .child(if m.video.output_screen().is_some() {
-                            button("out-close", "Close", Kind::Secondary, true, true, act(cx, |m, _, cx| m.close_output_window(cx)))
-                        } else {
-                            button("out-full", "Full screen", Kind::Secondary, true, true, act(cx, |m, _, cx| m.open_output_window(cx)))
-                        }),
-                ),
                 row("HDR", Some(format!("{}. Processing is SDR (Rec. 709): set the PS5 to HDR Off.", native::display_edr())), true, div()),
-            ],
-        )
-        .into_any_element(),
-    );
-    content.push(section("Updates", None, vec![update_row(m, cx)]).into_any_element());
+        ]).into_any_element());
+    }
     page("settings", "Settings", None, 820., content)
+}
+
+/// Quality / Balanced / Performance cards. Changing anything under Advanced
+/// shows "Custom" until a preset is picked again.
+fn picture_section(s: &pixel_engine::settings::EngineSettings, cx: &mut Cx) -> Div {
+    let current = Preset::of(s);
+    let cards = Preset::ALL.into_iter().map(|p| {
+        let on = current == Some(p);
+        div()
+            .id(SharedString::from(format!("preset-{}", p.title())))
+            .flex_1()
+            .flex_basis(px(0.))
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .p(px(14.))
+            .rounded(px(RADIUS))
+            .border_1()
+            .border_color(if on { accent() } else { edge() })
+            .bg(if on { with_alpha(accent(), 0.08) } else { surface_hi() })
+            .cursor_pointer()
+            .hover(|d| d.border_color(if on { accent() } else { line() }))
+            .on_click(act(cx, move |m, _, cx| m.set_settings(|s| p.apply(s), cx)))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(if on { accent() } else { text() }).child(p.title()))
+                    .when(p == Preset::Balanced, |d| d.child(small("Recommended").text_color(text3()))),
+            )
+            .child(small(p.blurb()).text_color(text2()))
+    });
+    section(
+        "Picture",
+        current.is_none().then(|| small("Custom (changed under Advanced)").text_color(warn()).into_any_element()),
+        vec![div().w_full().min_w_0().flex().gap(px(10.)).p(px(12.)).children(cards).into_any_element()],
+    )
 }
 
 fn update_row(m: &AppModel, cx: &mut Cx) -> AnyElement {

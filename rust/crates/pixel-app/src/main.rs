@@ -13,6 +13,7 @@ mod native;
 mod onboarding;
 mod palette;
 mod panes;
+mod preset;
 mod theme;
 mod update;
 mod video;
@@ -51,6 +52,7 @@ actions!(
         Autopilot,
         TestPattern,
         OutputOnDisplay,
+        FullScreenPlayer,
         CloseOutputWindow,
         Minimize,
         Zoom,
@@ -130,7 +132,7 @@ fn main() {
             KeyBinding::new("shift-cmd-p", PsButton, None),
             KeyBinding::new("alt-shift-cmd-p", PsButtonHold, None),
             KeyBinding::new("shift-cmd-t", TestPattern, None),
-            KeyBinding::new("ctrl-cmd-f", OutputOnDisplay, None),
+            KeyBinding::new("ctrl-cmd-f", FullScreenPlayer, None),
             KeyBinding::new("escape", Dismiss, None),
         ]);
         cx.set_menus(vec![
@@ -157,6 +159,7 @@ fn main() {
                     MenuItem::action("Free-roam Autopilot (3 min, test)", Autopilot),
                     MenuItem::separator(),
                     MenuItem::action("Start Test Pattern", TestPattern),
+                    MenuItem::action("Full Screen Player", FullScreenPlayer),
                     MenuItem::action("Open Output on Display", OutputOnDisplay),
                     MenuItem::action("Close Output Window", CloseOutputWindow),
                 ],
@@ -225,6 +228,7 @@ fn main() {
             m.start_test_pattern(cx)
         });
         model_action!(OutputOnDisplay, |m, cx| m.open_output_window(cx));
+        model_action!(FullScreenPlayer, |m, _cx| m.theater = !m.theater && (m.is_running || m.is_busy));
         model_action!(Dismiss, |m, _cx| views::dismiss_top(m));
         model_action!(CloseOutputWindow, |m, cx| m.close_output_window(cx));
         let w = window;

@@ -223,6 +223,8 @@ pub struct AppModel {
     pub sign_in_status: Option<String>,
     pub sign_in_working: bool,
     pub update: UpdateState,
+    /// When GitHub was last asked for a new release.
+    pub last_update_check: Option<std::time::Instant>,
 }
 
 /// PIXEL_NO_KEYCHAIN=1 skips Keychain reads at launch (test runs of fresh builds,
@@ -332,6 +334,7 @@ impl AppModel {
             sign_in_status: None,
             sign_in_working: false,
             update: UpdateState::default(),
+            last_update_check: None,
         };
         // PIXEL_PANE=<title> opens that pane (test runs).
         if let Ok(p) = std::env::var("PIXEL_PANE") {
@@ -373,15 +376,16 @@ impl AppModel {
     // ---- loops
 
     fn start_loops(&self, cx: &mut Context<Self>) {
-        // Updates: shortly after launch, then every 6 h (release builds only).
+        // Updates: shortly after launch, then every 30 min (release builds
+        // only); also when the window comes forward (see main.rs).
         if !update::is_dev_build() {
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(Duration::from_secs(5)).await;
                 loop {
-                    if this.update(cx, |m, cx| m.check_for_updates(false, cx)).is_err() {
+                    if this.update(cx, |m, cx| m.check_for_updates_if_stale(cx)).is_err() {
                         return;
                     }
-                    cx.background_executor().timer(Duration::from_secs(6 * 3600)).await;
+                    cx.background_executor().timer(Duration::from_secs(30 * 60)).await;
                 }
             })
             .detach();
@@ -814,7 +818,16 @@ impl AppModel {
 
     /// Asks GitHub for a newer release. `manual`: also report "up to date" and
     /// errors (automatic checks stay quiet on failure).
+    /// Checks again when the app comes forward, at most every 10 minutes.
+    pub fn check_for_updates_if_stale(&mut self, cx: &mut Context<Self>) {
+        if update::is_dev_build() || self.last_update_check.is_some_and(|t| t.elapsed() < Duration::from_secs(10 * 60)) {
+            return;
+        }
+        self.check_for_updates(false, cx);
+    }
+
     pub fn check_for_updates(&mut self, manual: bool, cx: &mut Context<Self>) {
+        self.last_update_check = Some(std::time::Instant::now());
         if matches!(self.update, UpdateState::Checking | UpdateState::Installing(_)) {
             return;
         }

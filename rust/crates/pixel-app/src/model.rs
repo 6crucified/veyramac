@@ -202,12 +202,11 @@ pub struct AppModel {
     pub frame_gen_enabled: bool,
     pub upscaling_enabled: bool,
     pub show_source_preview: bool,
-    /// Full-screen player: the main window goes full screen showing only the video.
+    /// Full-screen player: the window shows only the video (no sidebar,
+    /// stats, graph or on-screen controls). Not macOS full screen.
     pub theater: bool,
     /// Settings: the Advanced section is open.
     pub show_advanced: bool,
-    /// While in the theater: (we put the window in full screen, it has been seen full screen).
-    pub theater_fs: Option<(bool, bool)>,
     /// Space available to the player last frame (the picture is fitted into it).
     pub player_area: std::rc::Rc<std::cell::Cell<gpui::Size<gpui::Pixels>>>,
     pub auto_optimize_wifi: bool,
@@ -318,7 +317,6 @@ impl AppModel {
             show_source_preview: native::get_bool("showSourcePreview").unwrap_or(true),
             theater: false,
             show_advanced: false,
-            theater_fs: None,
             player_area: Default::default(),
             auto_optimize_wifi: native::get_bool("autoOptimizeWiFi").unwrap_or(false),
             perf: PerfPhase::Idle,

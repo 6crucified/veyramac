@@ -138,7 +138,7 @@ pub fn player(m: &AppModel, theater: bool, _window: &mut Window, cx: &mut Cx) ->
                     d.child(
                         div()
                             .absolute()
-                            .top(px(14.))
+                            .top(px(if theater { 40. } else { 14. }))
                             .left(px(14.))
                             .flex()
                             .gap(px(6.))
@@ -152,6 +152,18 @@ pub fn player(m: &AppModel, theater: bool, _window: &mut Window, cx: &mut Cx) ->
                             .absolute()
                             .top(px(12.))
                             .right(px(12.))
+                            .child(
+                                // Clicks here are for the app, not the game.
+                                canvas(
+                                    |b, _, _| b,
+                                    |_, b, _, _| {
+                                        let (x, y, w, h) = (f64::from(b.origin.x), f64::from(b.origin.y), f64::from(b.size.width), f64::from(b.size.height));
+                                        crate::keyinput::VIDEO_HOLE.with(|r| r.set(Some((x - 6., y - 6., w + 12., h + 12.))));
+                                    },
+                                )
+                                .absolute()
+                                .inset_0(),
+                            )
                             .child(button(
                                 "full",
                                 if theater { "⤡" } else { "⤢" },

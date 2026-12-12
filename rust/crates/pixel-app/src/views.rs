@@ -42,14 +42,15 @@ pub fn root(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> AnyElement {
     m.video.begin_frame(window);
     // A sheet or alert covers the video: clicks are for it, not the game.
     let overlay = m.alert.is_some() || m.login_pin_request.is_some() || m.show_game_picker || m.show_psn_link || m.show_onboarding;
+    crate::keyinput::VIDEO_HOLE.with(|r| r.set(None));
     crate::keyinput::VIDEO_RECT.with(|r| {
         r.set(m.video.output_rect().filter(|_| !overlay).map(|b| (f64::from(b.origin.x), f64::from(b.origin.y), f64::from(b.size.width), f64::from(b.size.height))))
     });
     sync_theater(m, window, cx);
     if m.theater {
+        // No background: the video sits behind gpui's view and shows through.
         return div()
             .size_full()
-            .bg(black_a(1.))
             .text_color(text())
             .font_family(".SystemUIFont")
             .child(dashboard::player(m, true, window, cx))
@@ -109,33 +110,11 @@ pub fn root(m: &mut AppModel, window: &mut Window, cx: &mut Cx) -> AnyElement {
         .into_any_element()
 }
 
-/// Keeps the window's full-screen state in step with the theater (full-screen
-/// player). Leaving full screen another way (green button, ⌃⌘F) ends it.
-fn sync_theater(m: &mut AppModel, window: &mut Window, cx: &mut Cx) {
+/// The theater (player filling the window, no sidebar or panels) ends when
+/// the stream stops or the output moves to another display.
+fn sync_theater(m: &mut AppModel, _window: &mut Window, _cx: &mut Cx) {
     if m.theater && (!(m.is_running || m.is_busy) || m.video.output_screen().is_some()) {
         m.theater = false;
-    }
-    let fs = window.is_fullscreen();
-    match (m.theater, m.theater_fs) {
-        (true, None) => {
-            // Already full screen: leave it so when the theater ends.
-            m.theater_fs = Some((!fs, fs));
-            if !fs {
-                window.defer(cx, |w, _| w.toggle_fullscreen());
-            }
-        }
-        (true, Some((ours, false))) if fs => m.theater_fs = Some((ours, true)),
-        (true, Some((_, true))) if !fs => {
-            m.theater = false;
-            m.theater_fs = None;
-        }
-        (false, Some((ours, _))) => {
-            m.theater_fs = None;
-            if fs && ours {
-                window.defer(cx, |w, _| w.toggle_fullscreen());
-            }
-        }
-        _ => {}
     }
 }
 

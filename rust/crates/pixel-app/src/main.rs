@@ -184,9 +184,11 @@ fn main() {
                 cx.new(|cx| {
                     // Keys released while another app has focus never send key-up
                     // here; let go of everything when the window stops being active.
-                    cx.observe_window_activation(window, |m: &mut AppModel, window, _| {
+                    cx.observe_window_activation(window, |m: &mut AppModel, window, cx| {
                         if !window.is_window_active() {
                             m.keyboard.borrow_mut().release_all();
+                        } else {
+                            m.check_for_updates_if_stale(cx);
                         }
                     })
                     .detach();
